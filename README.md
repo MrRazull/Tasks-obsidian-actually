@@ -44,12 +44,14 @@ The `Tasks: Create or edit` command helps you when editing a task.
 
 ## Installation
 
-Follow the steps below to install Tasks.
+### Установка этой сборки в Windows
 
-1. Search for "Tasks" in Obsidian's community plugins browser
-2. Enable the plugin in your Obsidian settings (find "Tasks" under "Community plugins").
-3. Check the settings. It makes sense to set the global filter early on (if you want one).
-4. Replace the "Toggle checkbox status" hotkey with "Tasks: Toggle Done".
+Запустите скачанный EXE. Если установщик найдёт одно хранилище, он сразу установит Tasks. Если вариантов несколько, выберите нужный. Путь можно вставить вручную. [Скачать Install-Tasks.exe](https://github.com/MrRazull/Tasks-obsidian-actually/releases/download/windows-installer-8.6.0-t21/Install-Tasks.exe)
+
+При первой установке включите **Tasks** в **Настройки → Сторонние плагины**. После обновления перезапустите Obsidian. Настройки и состояние включения сохраняются, заменённые файлы копируются в %LOCALAPPDATA%\Obsidian Plugin Backups.
+
+1. Check the settings. It makes sense to set the global filter early on (if you want one).
+2. Replace the "Toggle checkbox status" hotkey with "Tasks: Toggle Done".
     - I recommend you remove the original toggle hotkey and set the "Tasks" toggle to `Ctrl + Enter` (or `Cmd + Enter` on a mac).
 
 ## Getting Started
@@ -108,6 +110,13 @@ For user documentation, please check [https://publish.obsidian.md/tasks/](https:
 ## Development
 
 Clone the repository, run `yarn` to install the dependencies, and run `yarn dev` to compile the plugin and watch file changes.
+
+Для сборки установщика выполните в корне репозитория.
+
+```powershell
+npm run build
+.\installer\windows\build.ps1 -BundleDir . -OutputPath ..\Install-Tasks.exe
+```
 
 Then see [the Contributing Guide](https://publish.obsidian.md/tasks-contributing).
 
