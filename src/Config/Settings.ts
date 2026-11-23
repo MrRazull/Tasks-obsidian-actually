@@ -13,10 +13,12 @@ import type { LogOptions } from '../lib/logging';
 import { DataviewTaskSerializer } from '../TaskSerializer/DataviewTaskSerializer';
 import { i18n } from '../i18n/i18n';
 import { type PresetsMap, defaultPresets } from '../Query/Presets/Presets';
+import { DEFAULT_DATE_INPUT_ORDER, type DateInputOrder } from '../DateTime/DateInputOrder';
 import { DebugSettings } from './DebugSettings';
 import { type EditModalShowSettings, defaultEditModalShowSettings } from './EditModalShowSettings';
 import { StatusSettings } from './StatusSettings';
 import type { DismissedNotices } from './DismissibleNotices';
+import { DEFAULT_DIARY_DATE_MODE, type DiaryDateMode, type TaskDateRule } from './TaskDateRule';
 
 /**
  * Interface encapsulating how a Task is written to and read from text
@@ -55,6 +57,8 @@ export type TASK_FORMATS = typeof TASK_FORMATS; // For convenience to make some 
 
 export type QuickSearchSettings = {
     fuzzyMatching: boolean;
+    includeCompleted: boolean;
+    wholeIndex: boolean;
 };
 
 export const POSTPONE_DATE_FIELD_VALUES: PostponeDateField[] = [
@@ -87,6 +91,11 @@ export interface Settings {
     globalFilter: string;
     removeGlobalFilter: boolean;
     taskFormat: keyof TASK_FORMATS;
+    dateInputOrder: DateInputOrder;
+    taskDateRules: TaskDateRule[];
+    diaryDateMode: DiaryDateMode;
+    autoCreatedDateInEditor: boolean;
+    autoCreatedTimeInEditor: boolean;
     setCreatedDate: boolean;
     setDoneDate: boolean;
     setCancelledDate: boolean;
@@ -126,6 +135,11 @@ const defaultSettings: Readonly<Settings> = {
     globalFilter: '',
     removeGlobalFilter: false,
     taskFormat: 'tasksPluginEmoji',
+    dateInputOrder: DEFAULT_DATE_INPUT_ORDER,
+    taskDateRules: [],
+    diaryDateMode: DEFAULT_DIARY_DATE_MODE,
+    autoCreatedDateInEditor: false,
+    autoCreatedTimeInEditor: false,
     setCreatedDate: false,
     setDoneDate: true,
     setCancelledDate: true,
@@ -146,6 +160,8 @@ const defaultSettings: Readonly<Settings> = {
     },
     quickSearch: {
         fuzzyMatching: true,
+        includeCompleted: false,
+        wholeIndex: false,
     },
     statusSettings: new StatusSettings(),
     isShownInEditModal: defaultEditModalShowSettings,
@@ -216,11 +232,17 @@ export const getSettings = (): Settings => {
     return { ...settings };
 };
 
-export const updateSettings = (newSettings: Partial<Settings>): Settings => {
+type SettingsUpdate = Partial<Omit<Settings, 'quickSearch'> & { quickSearch: Partial<QuickSearchSettings> }>;
+
+export const updateSettings = (newSettings: SettingsUpdate): Settings => {
     // Apply migrations before updating settings
     const migratedSettings = migrateSettings(newSettings);
 
-    settings = { ...settings, ...migratedSettings };
+    settings = {
+        ...settings,
+        ...migratedSettings,
+        quickSearch: { ...settings.quickSearch, ...migratedSettings.quickSearch },
+    };
 
     return getSettings();
 };
@@ -247,6 +269,54 @@ export function getUserSelectedTaskFormat(): TaskFormat {
  */
 function migrateSettings(loadedSettings: Record<string, unknown>): Partial<Settings> {
     const migratedSettings: Record<string, unknown> = { ...loadedSettings };
+
+    if (
+        'dateInputOrder' in migratedSettings &&
+        migratedSettings.dateInputOrder !== 'month-first' &&
+        migratedSettings.dateInputOrder !== 'day-first'
+    ) {
+        migratedSettings.dateInputOrder = DEFAULT_DATE_INPUT_ORDER;
+    }
+
+    if (
+        'diaryDateMode' in migratedSettings &&
+        migratedSettings.diaryDateMode !== 'infer' &&
+        migratedSettings.diaryDateMode !== 'write'
+    ) {
+        migratedSettings.diaryDateMode = DEFAULT_DIARY_DATE_MODE;
+    }
+
+    if (
+        'autoCreatedDateInEditor' in migratedSettings &&
+        typeof migratedSettings.autoCreatedDateInEditor !== 'boolean'
+    ) {
+        migratedSettings.autoCreatedDateInEditor = false;
+    }
+
+    if (
+        'autoCreatedTimeInEditor' in migratedSettings &&
+        typeof migratedSettings.autoCreatedTimeInEditor !== 'boolean'
+    ) {
+        migratedSettings.autoCreatedTimeInEditor = false;
+    }
+
+    if ('taskDateRules' in migratedSettings) {
+        const taskDateRules = migratedSettings.taskDateRules;
+        if (!Array.isArray(taskDateRules)) {
+            migratedSettings.taskDateRules = [];
+        } else {
+            migratedSettings.taskDateRules = taskDateRules
+                .filter((rule): rule is Record<string, unknown> => rule !== null && typeof rule === 'object')
+                .map((rule) => ({
+                    folder: typeof rule.folder === 'string' ? rule.folder : '',
+                    tag: typeof rule.tag === 'string' ? rule.tag : '',
+                    created: typeof rule.created === 'string' ? rule.created : '',
+                    start: typeof rule.start === 'string' ? rule.start : '',
+                    scheduled: typeof rule.scheduled === 'string' ? rule.scheduled : '',
+                    due: typeof rule.due === 'string' ? rule.due : '',
+                }));
+        }
+    }
 
     // Ensure validity of postpone.dateField value.
     // This is worth doing as otherwise the Postpone button will never be shown

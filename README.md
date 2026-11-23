@@ -8,6 +8,17 @@ Track tasks across your entire vault. Query them and mark them as done wherever 
 
 _You can toggle the task status in any view or query and it will update the source file._
 
+## Доработки в этой версии
+
+Эта ветка основана на Tasks 8.6.0.
+
+- **Быстрый ввод**. Наберите `/задача` или начните строку с `- [ ]` и пробела. Команда **Вставить строку задачи** доступна в палитре.
+- **Дата и время создания**. В **Настройки → Tasks → Быстрый ввод и даты** включите **Дата создания при вводе** и **Добавлять время создания**. Дата и время появятся с первым символом названия. Если следующую задачу создал Enter, Tasks использует время нажатия.
+- **Форма задачи и поиск**. Команда **Tasks: Create or edit task** открывает компактную форму. Параметры быстрого поиска доступны в настройках и в окне поиска.
+- **Планирование и правки**. Используйте **Планирование задач**, **Предпросмотр запроса** или **Инспектор целостности** из палитры команд.
+
+Для сборки выполните `yarn` и `yarn build` с Node.js 22.12 или новее. Obsidian загружает файлы `main.js`, `manifest.json` и `styles.css`.
+
 ---
 
 For changes in each release, please check the releases page: <https://github.com/obsidian-tasks-group/obsidian-tasks/releases>

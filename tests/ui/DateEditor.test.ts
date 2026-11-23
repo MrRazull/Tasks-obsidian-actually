@@ -1,5 +1,6 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import moment from 'moment/moment';
+import { i18n } from '../../src/i18n/i18n';
 import DateEditorWrapper from './DateEditorWrapper.svelte';
 
 import { getAndCheckRenderedElement } from './RenderingTestHelpers';
@@ -20,8 +21,16 @@ function testInputValue(container: HTMLElement, inputId: string, expectedText: s
 }
 
 function testDatePickerValue(container: HTMLElement, expectedValue: string) {
-    const datePicker = getAndCheckRenderedElement<HTMLInputElement>(container, 'date-editor-picker');
+    const datePicker = getAndCheckRenderedElement<HTMLInputElement>(container, 'date-editor-picker-due');
     expect(datePicker.value).toEqual(expectedValue);
+}
+
+function getDateQuickAction(container: HTMLElement, action: 'today' | 'tomorrow') {
+    const button = container.querySelector<HTMLButtonElement>(
+        '.tasks-modal-date-quick-action[data-date-quick-action="' + action + '"]',
+    );
+    expect(button).not.toBeNull();
+    return button!;
 }
 
 async function testTypingInput(
@@ -53,7 +62,7 @@ async function testTypingInput(
     if (expectedReturnedDateValidity === 'true') {
         testDatePickerValue(container, expectedRightText);
     } else {
-        const datePicker = container.ownerDocument.getElementById('date-editor-picker') as HTMLInputElement;
+        const datePicker = container.ownerDocument.getElementById('date-editor-picker-due') as HTMLInputElement;
         expect(datePicker).toBeNull();
     }
 }
@@ -76,6 +85,12 @@ describe('date editor wrapper tests', () => {
         testInputValue(container, 'dueDateFromDateEditor', '');
 
         testDatePickerValue(container, '');
+
+        const datePicker = getAndCheckRenderedElement<HTMLInputElement>(container, 'date-editor-picker-due');
+        expect(datePicker.tabIndex).toBe(0);
+        expect(datePicker.getAttribute('aria-label')).toBe(
+            i18n.t('taskEditor.calendarFor', { field: i18n.t('taskFields.due') }),
+        );
     });
 
     it('should replace an empty date field with typed date value', async () => {
@@ -106,6 +121,39 @@ describe('date editor wrapper tests', () => {
         });
     });
 
+    it('should keep the quick actions available and repair an invalid date', async () => {
+        const container = renderDateEditorWrapper({ forwardOnly: true });
+        const dueDateInput = getAndCheckRenderedElement<HTMLInputElement>(container, 'due');
+
+        await fireEvent.input(dueDateInput, { target: { value: 'not a date' } });
+        testInputValue(container, 'due', 'not a date');
+        testInputValue(container, 'parsedDateValidFromDateEditor', 'false');
+        expect(container.ownerDocument.getElementById('date-editor-picker-due')).toBeNull();
+
+        const today = getDateQuickAction(container, 'today');
+        expect(today.getAttribute('aria-label')).toBe(
+            i18n.t('taskEditor.todayFor', { field: i18n.t('taskFields.due') }),
+        );
+        await fireEvent.click(today);
+
+        testInputValue(container, 'due', moment().format('YYYY-MM-DD'));
+        testInputValue(container, 'parsedDateValidFromDateEditor', 'true');
+        testDatePickerValue(container, moment().format('YYYY-MM-DD'));
+    });
+
+    it('should set the date to tomorrow using the local clock', async () => {
+        const container = renderDateEditorWrapper({ forwardOnly: true });
+        const tomorrow = getDateQuickAction(container, 'tomorrow');
+
+        expect(tomorrow.getAttribute('aria-label')).toBe(
+            i18n.t('taskEditor.tomorrowFor', { field: i18n.t('taskFields.due') }),
+        );
+        await fireEvent.click(tomorrow);
+
+        testInputValue(container, 'due', moment().add(1, 'day').format('YYYY-MM-DD'));
+        testDatePickerValue(container, moment().add(1, 'day').format('YYYY-MM-DD'));
+    });
+
     it('should select a forward date', async () => {
         await testTypingInput(
             {
@@ -132,7 +180,7 @@ describe('date editor wrapper tests', () => {
 
     it('should pick a date', async () => {
         const container = renderDateEditorWrapper({ forwardOnly: false });
-        const datePicker = getAndCheckRenderedElement<HTMLInputElement>(container, 'date-editor-picker');
+        const datePicker = getAndCheckRenderedElement<HTMLInputElement>(container, 'date-editor-picker-due');
 
         await fireEvent.input(datePicker, { target: { value: '2024-11-03' } });
 

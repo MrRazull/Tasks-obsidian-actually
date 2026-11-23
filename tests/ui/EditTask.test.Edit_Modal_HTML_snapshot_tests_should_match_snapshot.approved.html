@@ -11,258 +11,357 @@
       placeholder="Take out the trash"
       accesskey="t"></textarea>
   </section>
-  <section class="tasks-modal-priority-section">
-    <label id="priority" for="priority-none">Priority</label>
-    <div class="task-modal-priority-option-container">
-      <input type="radio" id="priority-lowest" accesskey="o" value="lowest" />
-      <label for="priority-lowest">
-        <span>L</span>
-        <span class="accesskey">o</span>
-        <span>west</span>
+  <section class="tasks-modal-primary-dates-section">
+    <div class="tasks-modal-primary-dates-grid">
+      <div class="tasks-modal-primary-date-field" data-task-field="scheduled">
+        <label for="scheduled">
+          <span class="accesskey">S</span>
+          cheduled
+        </label>
+        <input
+          type="text"
+          id="scheduled"
+          class="tasks-modal-date-input tasks-modal-error"
+          placeholder="e.g. tomorrow or 2027-04-11"
+          aria-invalid="true"
+          aria-describedby="date-editor-message-scheduled"
+          accesskey="s" />
+        <code class="tasks-modal-parsed-date" id="date-editor-message-scheduled">
+          ⏳
+          <i>invalid scheduled date</i>
+          <!---->
+        </code>
         <!---->
-        <span>⏬</span>
-        <!---->
-      </label>
-    </div>
-    <div class="task-modal-priority-option-container">
-      <input type="radio" id="priority-low" accesskey="l" value="low" />
-      <label for="priority-low">
-        <span></span>
-        <span class="accesskey">L</span>
-        <span>ow</span>
-        <!---->
-        <span>🔽</span>
-        <!---->
-      </label>
-    </div>
-    <div class="task-modal-priority-option-container">
-      <input type="radio" id="priority-none" accesskey="n" value="none" />
-      <label for="priority-none">
-        <span></span>
-        <span class="accesskey">N</span>
-        <span>ormal</span>
+        <div class="tasks-modal-date-quick-actions svelte-4znpw1">
+          <button
+            class="tasks-modal-date-quick-action svelte-4znpw1"
+            data-date-quick-action="today"
+            type="button"
+            aria-label="Scheduled today">
+            Today
+          </button>
+          <button
+            class="tasks-modal-date-quick-action svelte-4znpw1"
+            data-date-quick-action="tomorrow"
+            type="button"
+            aria-label="Scheduled tomorrow">
+            Tomorrow
+          </button>
+        </div>
         <!---->
         <!---->
-      </label>
-    </div>
-    <div class="task-modal-priority-option-container">
-      <input type="radio" id="priority-medium" accesskey="m" value="medium" />
-      <label for="priority-medium">
-        <span></span>
-        <span class="accesskey">M</span>
-        <span>edium</span>
-        <!---->
-        <span>🔼</span>
-        <!---->
-      </label>
-    </div>
-    <div class="task-modal-priority-option-container">
-      <input type="radio" id="priority-high" accesskey="h" value="high" />
-      <label for="priority-high">
-        <span></span>
-        <span class="accesskey">H</span>
-        <span>igh</span>
-        <!---->
-        <span>⏫</span>
-        <!---->
-      </label>
-    </div>
-    <div class="task-modal-priority-option-container">
-      <input type="radio" id="priority-highest" accesskey="i" value="highest" />
-      <label for="priority-highest">
-        <span>H</span>
-        <span class="accesskey">i</span>
-        <span>ghest</span>
-        <!---->
-        <span>🔺</span>
-        <!---->
-      </label>
-    </div>
-    <!---->
-    <!---->
-  </section>
-  <hr id="line-after-priority" />
-  <!---->
-  <section class="tasks-modal-dates-section">
-    <label for="recurrence">
-      <span class="accesskey">R</span>
-      ecurs
-    </label>
-    <input
-      id="recurrence"
-      type="text"
-      placeholder="Try 'every day when done'"
-      class="tasks-modal-date-input"
-      accesskey="r" />
-    <code class="tasks-modal-parsed-date">
-      🔁
-      <i>not recurring</i>
+      </div>
       <!---->
-    </code>
-    <!---->
-    <label for="due">
-      <span class="accesskey">D</span>
-      ue
-    </label>
-    <input
-      type="text"
-      placeholder="Try 'Mon' or 'tm' then space"
-      id="due"
-      class="tasks-modal-date-input"
-      accesskey="d" />
-    <div class="tasks-modal-parsed-date">
-      📅
-      <input class="tasks-modal-date-editor-picker" type="date" id="date-editor-picker" tabindex="-1" />
-    </div>
-    <!---->
-    <!---->
-    <label for="scheduled">
-      <span class="accesskey">S</span>
-      cheduled
-    </label>
-    <input
-      type="text"
-      placeholder="Try 'Mon' or 'tm' then space"
-      id="scheduled"
-      class="tasks-modal-date-input tasks-modal-error"
-      accesskey="s" />
-    <code class="tasks-modal-parsed-date">
-      ⏳
-      <i>invalid scheduled date</i>
+      <div class="tasks-modal-primary-date-field" data-task-field="due">
+        <label for="due">
+          <span class="accesskey">D</span>
+          ue
+        </label>
+        <input
+          type="text"
+          id="due"
+          class="tasks-modal-date-input"
+          placeholder="e.g. tomorrow or 2027-04-11"
+          aria-invalid="false"
+          accesskey="d" />
+        <div class="tasks-modal-parsed-date">
+          📅
+          <input
+            class="tasks-modal-date-editor-picker"
+            type="date"
+            id="date-editor-picker-due"
+            aria-label="Calendar for Due" />
+        </div>
+        <!---->
+        <div class="tasks-modal-date-quick-actions svelte-4znpw1">
+          <button
+            class="tasks-modal-date-quick-action svelte-4znpw1"
+            data-date-quick-action="today"
+            type="button"
+            aria-label="Due today">
+            Today
+          </button>
+          <button
+            class="tasks-modal-date-quick-action svelte-4znpw1"
+            data-date-quick-action="tomorrow"
+            type="button"
+            aria-label="Due tomorrow">
+            Tomorrow
+          </button>
+        </div>
+        <!---->
+        <!---->
+      </div>
       <!---->
-    </code>
-    <!---->
-    <!---->
-    <label for="start">
-      St
-      <span class="accesskey">a</span>
-      rt
-    </label>
-    <input
-      type="text"
-      placeholder="Try 'Mon' or 'tm' then space"
-      id="start"
-      class="tasks-modal-date-input"
-      accesskey="a" />
-    <div class="tasks-modal-parsed-date">
-      🛫
-      <input class="tasks-modal-date-editor-picker" type="date" id="date-editor-picker" tabindex="-1" />
     </div>
-    <!---->
-    <!---->
     <div class="future-dates-only" id="only-future-dates">
       <label for="forwardOnly">
         Only
         <span class="accesskey">f</span>
-        uture dates:
+        uture dates
       </label>
       <input id="forwardOnly" type="checkbox" class="task-list-item-checkbox tasks-modal-checkbox" accesskey="f" />
     </div>
     <!---->
   </section>
-  <hr id="line-after-happens-dates" />
   <!---->
-  <section class="tasks-modal-dependencies-section">
-    <!---->
-    <label for="blockedBy">
-      <span class="accesskey">B</span>
-      efore this
-    </label>
-    <span>
-      <input
-        class="tasks-modal-dependency-input"
-        type="text"
-        accesskey="b"
-        id="before_this"
-        placeholder="Search for tasks that the task being edited depends on..." />
-    </span>
-    <!---->
-    <!---->
-    <!---->
-    <label for="blocking">
-      Aft
-      <span class="accesskey">e</span>
-      r this
-    </label>
-    <span>
-      <input
-        class="tasks-modal-dependency-input"
-        type="text"
-        accesskey="e"
-        id="after_this"
-        placeholder="Search for tasks that depend on this task being done..." />
-    </span>
-    <!---->
-    <!---->
-    <!---->
-    <!---->
-  </section>
-  <hr id="line-after-dependencies" />
+  <details id="tasks-modal-additional-fields" class="tasks-modal-additional-fields" open="">
+    <summary>
+      <span>Additional fields</span>
+      <span class="tasks-modal-additional-fields-meta">
+        <span class="tasks-modal-additional-fields-count">1 filled</span>
+        <!---->
+        <!---->
+      </span>
+      <!---->
+      <span class="tasks-modal-additional-fields-chevron" aria-hidden="true">›</span>
+    </summary>
+    <div class="tasks-modal-additional-fields-content">
+      <div class="tasks-modal-optional-controls">
+        <section class="tasks-modal-priority-section">
+          <label id="priority" for="priority-none">Priority</label>
+          <div class="task-modal-priority-option-container">
+            <input type="radio" id="priority-lowest" accesskey="o" value="lowest" />
+            <label for="priority-lowest">
+              <span>L</span>
+              <span class="accesskey">o</span>
+              <span>west</span>
+              <!---->
+              <span>⏬</span>
+              <!---->
+            </label>
+          </div>
+          <div class="task-modal-priority-option-container">
+            <input type="radio" id="priority-low" accesskey="l" value="low" />
+            <label for="priority-low">
+              <span></span>
+              <span class="accesskey">L</span>
+              <span>ow</span>
+              <!---->
+              <span>🔽</span>
+              <!---->
+            </label>
+          </div>
+          <div class="task-modal-priority-option-container">
+            <input type="radio" id="priority-none" accesskey="n" value="none" />
+            <label for="priority-none">
+              <span></span>
+              <span class="accesskey">N</span>
+              <span>ormal</span>
+              <!---->
+              <!---->
+            </label>
+          </div>
+          <div class="task-modal-priority-option-container">
+            <input type="radio" id="priority-medium" accesskey="m" value="medium" />
+            <label for="priority-medium">
+              <span></span>
+              <span class="accesskey">M</span>
+              <span>edium</span>
+              <!---->
+              <span>🔼</span>
+              <!---->
+            </label>
+          </div>
+          <div class="task-modal-priority-option-container">
+            <input type="radio" id="priority-high" accesskey="h" value="high" />
+            <label for="priority-high">
+              <span></span>
+              <span class="accesskey">H</span>
+              <span>igh</span>
+              <!---->
+              <span>⏫</span>
+              <!---->
+            </label>
+          </div>
+          <div class="task-modal-priority-option-container">
+            <input type="radio" id="priority-highest" accesskey="i" value="highest" />
+            <label for="priority-highest">
+              <span>H</span>
+              <span class="accesskey">i</span>
+              <span>ghest</span>
+              <!---->
+              <span>🔺</span>
+              <!---->
+            </label>
+          </div>
+          <!---->
+          <!---->
+        </section>
+        <!---->
+        <section class="tasks-modal-status-section">
+          <label for="status" id="status">
+            Stat
+            <span class="accesskey">u</span>
+            s
+          </label>
+          <select id="status-type" class="status-editor-status-selector" accesskey="u">
+            <option value=" ">Todo [ ]</option>
+            <option value="/">In Progress [/]</option>
+            <option value="x">Done [x]</option>
+            <option value="-">Cancelled [-]</option>
+          </select>
+          <!---->
+        </section>
+        <!---->
+      </div>
+      <!---->
+      <section class="tasks-modal-optional-dates-section">
+        <label for="recurrence">
+          <span class="accesskey">R</span>
+          ecurs
+        </label>
+        <input
+          id="recurrence"
+          type="text"
+          placeholder="Try 'every day when done'"
+          class="tasks-modal-date-input"
+          accesskey="r" />
+        <code class="tasks-modal-parsed-date">
+          🔁
+          <i>not recurring</i>
+          <!---->
+        </code>
+        <!---->
+      </section>
+      <!---->
+      <section class="tasks-modal-optional-dates-section">
+        <label for="start">
+          St
+          <span class="accesskey">a</span>
+          rt
+        </label>
+        <input
+          type="text"
+          id="start"
+          class="tasks-modal-date-input"
+          placeholder="e.g. tomorrow or 2027-04-11"
+          aria-invalid="false"
+          accesskey="a" />
+        <div class="tasks-modal-parsed-date">
+          🛫
+          <input
+            class="tasks-modal-date-editor-picker"
+            type="date"
+            id="date-editor-picker-start"
+            aria-label="Calendar for Start" />
+        </div>
+        <!---->
+        <!---->
+        <!---->
+      </section>
+      <!---->
+      <!---->
+      <section class="tasks-modal-dependencies-section">
+        <!---->
+        <label for="blockedBy">
+          <span class="accesskey">B</span>
+          efore this
+        </label>
+        <span>
+          <input
+            class="tasks-modal-dependency-input"
+            type="text"
+            accesskey="b"
+            id="before_this"
+            placeholder="Search for tasks that the task being edited depends on..." />
+        </span>
+        <!---->
+        <!---->
+        <!---->
+        <label for="blocking">
+          Aft
+          <span class="accesskey">e</span>
+          r this
+        </label>
+        <span>
+          <input
+            class="tasks-modal-dependency-input"
+            type="text"
+            accesskey="e"
+            id="after_this"
+            placeholder="Search for tasks that depend on this task being done..." />
+        </span>
+        <!---->
+        <!---->
+        <!---->
+        <!---->
+      </section>
+      <!---->
+      <section class="tasks-modal-optional-dates-section">
+        <label for="created">
+          <span class="accesskey">C</span>
+          reated
+        </label>
+        <input
+          type="text"
+          id="created"
+          class="tasks-modal-date-input"
+          placeholder="e.g. tomorrow or 2027-04-11"
+          aria-invalid="false"
+          accesskey="c" />
+        <div class="tasks-modal-parsed-date">
+          ➕
+          <input
+            class="tasks-modal-date-editor-picker"
+            type="date"
+            id="date-editor-picker-created"
+            aria-label="Calendar for Created" />
+        </div>
+        <!---->
+        <!---->
+        <!---->
+        <label for="done">
+          Done (
+          <span class="accesskey">x</span>
+          )
+        </label>
+        <input
+          type="text"
+          id="done"
+          class="tasks-modal-date-input"
+          placeholder="e.g. tomorrow or 2027-04-11"
+          aria-invalid="false"
+          accesskey="x" />
+        <div class="tasks-modal-parsed-date">
+          ✅
+          <input
+            class="tasks-modal-date-editor-picker"
+            type="date"
+            id="date-editor-picker-done"
+            aria-label="Calendar for Done" />
+        </div>
+        <!---->
+        <!---->
+        <!---->
+        <label for="cancelled">
+          Cancelled (
+          <span class="accesskey">-</span>
+          )
+        </label>
+        <input
+          type="text"
+          id="cancelled"
+          class="tasks-modal-date-input"
+          placeholder="e.g. tomorrow or 2027-04-11"
+          aria-invalid="false"
+          accesskey="-" />
+        <div class="tasks-modal-parsed-date">
+          ❌
+          <input
+            class="tasks-modal-date-editor-picker"
+            type="date"
+            id="date-editor-picker-cancelled"
+            aria-label="Calendar for Cancelled" />
+        </div>
+        <!---->
+        <!---->
+        <!---->
+      </section>
+      <!---->
+    </div>
+  </details>
   <!---->
-  <section class="tasks-modal-dates-section">
-    <label for="status" id="status">
-      Stat
-      <span class="accesskey">u</span>
-      s
-    </label>
-    <select id="status-type" class="status-editor-status-selector" accesskey="u">
-      <option value=" ">Todo [ ]</option>
-      <option value="/">In Progress [/]</option>
-      <option value="x">Done [x]</option>
-      <option value="-">Cancelled [-]</option>
-    </select>
-    <!---->
-    <label for="created">
-      <span class="accesskey">C</span>
-      reated
-    </label>
-    <input
-      type="text"
-      placeholder="Try 'Mon' or 'tm' then space"
-      id="created"
-      class="tasks-modal-date-input"
-      accesskey="c" />
-    <div class="tasks-modal-parsed-date">
-      ➕
-      <input class="tasks-modal-date-editor-picker" type="date" id="date-editor-picker" tabindex="-1" />
-    </div>
-    <!---->
-    <!---->
-    <label for="done">
-      Done (
-      <span class="accesskey">x</span>
-      )
-    </label>
-    <input
-      type="text"
-      placeholder="Try 'Mon' or 'tm' then space"
-      id="done"
-      class="tasks-modal-date-input"
-      accesskey="x" />
-    <div class="tasks-modal-parsed-date">
-      ✅
-      <input class="tasks-modal-date-editor-picker" type="date" id="date-editor-picker" tabindex="-1" />
-    </div>
-    <!---->
-    <!---->
-    <label for="cancelled">
-      Cancelled (
-      <span class="accesskey">-</span>
-      )
-    </label>
-    <input
-      type="text"
-      placeholder="Try 'Mon' or 'tm' then space"
-      id="cancelled"
-      class="tasks-modal-date-input"
-      accesskey="-" />
-    <div class="tasks-modal-parsed-date">
-      ❌
-      <input class="tasks-modal-date-editor-picker" type="date" id="date-editor-picker" tabindex="-1" />
-    </div>
-    <!---->
-    <!---->
-  </section>
   <section class="tasks-modal-button-section">
     <button type="submit" class="mod-cta" disabled="">Apply</button>
     <button type="button">Cancel</button>

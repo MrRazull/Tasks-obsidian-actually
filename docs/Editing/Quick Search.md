@@ -9,7 +9,7 @@ publish: true
 
 ## Introduction
 
-Use the `Tasks: Quick search` command to find an incomplete task recognised by Tasks anywhere in your vault. If you use a [[Global Filter]], only tasks that match it are searchable. Similarly, if you use a [[Global Query]], only tasks that match it are searchable.
+Use the `Tasks: Quick search` command to find incomplete tasks in your working set. The [[Global Filter]] defines the indexed tasks. The [[Global Query]] filters the working set by default.
 
 You can assign a hotkey to `Tasks: Quick search` in Obsidian's [Hotkeys settings](https://help.obsidian.md/Customization/Hotkeys).
 
@@ -20,16 +20,15 @@ You can assign a hotkey to `Tasks: Quick search` in Obsidian's [Hotkeys settings
 
 Start typing in the search dialog to filter tasks by their description. By default, Quick Search uses case-insensitive fuzzy matching. The characters in your search must appear in the same order, but they do not need to be next to each other.
 
-Select the settings icon to open the Quick search options. Turn off `Fuzzy matching` to use case-insensitive substring matching, where the text you type must appear as one continuous sequence. The setting remains in effect after you reload Obsidian.
+Find the options under **Settings → Tasks → Quick search**, or use the settings icon inside Quick Search. Turn off `Fuzzy matching` to use case-insensitive substring matching, where the text you type must appear as one continuous sequence.
 
-![Quick search options with Fuzzy matching enabled](../images/quick-search-options.png)
-<span class="caption">Quick search options with Fuzzy matching enabled</span>
+Turn on `Include completed tasks` to include tasks that match the Tasks `done` filter. Under **Where to search**, choose **Working set** to apply filters from the Global Query, or **Whole index** to search all indexed tasks. The Global Filter and completion preference apply to both scopes. The options are saved across reloads.
 
 Quick Search does not search task tags, file names, or headings.
 
 ## Results
 
-Each result shows a non-interactive checkbox for the task status, the rendered task description, its source file name and preceding heading, and any priority, date or recurrence information. Select a result with the arrow keys and press Enter to open the source note at the task line. Press Esc to close the dialog.
+Each result shows status, the task description, the source line, and dates or recurrence. Matches outside the working set carry a label. Press Enter to open the source line. Use the edit or update button to preview a change before saving. Press Esc to close the dialog.
 
 ![Quick search results](../images/quick-search-results.png)
 <span class="caption">Quick search results</span>
@@ -48,9 +47,7 @@ Each result shows a non-interactive checkbox for the task status, the rendered t
 - Results with equal match quality, or all results when `Fuzzy matching` is disabled, are sorted by description, ignoring Markdown formatting.
   - If tasks have the same description, they are then sorted using the [[Sorting#Default sort order|Tasks default sort order]].
 - If you use a [[Global Filter]], Quick Search respects the [[Global Filter#Settings for the Global Filter|Remove global filter from description]] setting.
-- If you use a [[Global Query]], Quick Search only includes tasks that match it.
-  - At the moment, Quick Search cannot ignore the Global Query.
-  - However, if the Global Query causes an error for any matching task, Quick Search ignores the Global Query.
+- Quick Search applies the [[Global Query]] in the working set. If the Global Query is invalid, the dialog reports it and shows matches from the Global Filter.
 
 ## Support
 

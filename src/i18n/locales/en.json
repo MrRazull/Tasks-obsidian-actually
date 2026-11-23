@@ -126,6 +126,53 @@
       }
     }
   },
+  "taskTools": {
+    "queryPreview": "Query preview",
+    "currentQuery": "Current query",
+    "proposedQuery": "Proposed query",
+    "addedTasks": "Added tasks",
+    "excludedTasks": "Excluded tasks",
+    "pinControlTask": "Pin control task",
+    "unpinControlTask": "Unpin",
+    "noChanges": "No changes",
+    "invalidQuery": "Invalid query",
+    "resultLimitReason": "Excluded by sort order and limit",
+    "integrityInspector": "Task integrity inspector",
+    "duplicateId": "Duplicate task ID",
+    "missingDependency": "Unknown dependency ID",
+    "dateOrderConflict": "Dates out of order",
+    "statusDateConflict": "Date conflicts with status",
+    "dependencyCycle": "Dependency cycle",
+    "editIssue": "Fix task",
+    "previewChanges": "Preview changes",
+    "applyChanges": "Apply changes",
+    "undoChanges": "Undo changes",
+    "queryFilterReason": "Excluded by filter",
+    "pinSearch": "Find a control task",
+    "pinnedControlTasks": "Pinned control tasks",
+    "inResults": "In results",
+    "relatedTasks": "Related tasks"
+  },
+  "quickSearch": {
+    "searchWholeIndex": "Whole index",
+    "workingScope": "Working set",
+    "scope": "Where to search",
+    "scopeDescription": "Working set applies filters from the Global Query. Global Filter applies in both scopes.",
+    "outsideWorkingScope": "Outside working set",
+    "invalidGlobalQuery": "Global Query is invalid. Showing Global Filter results",
+    "editTask": "Edit task",
+    "appendUpdate": "Add update",
+    "updatePrompt": "Update text",
+    "fuzzyMatching": "Fuzzy matching",
+    "fuzzyMatchingDescription": "Matches words with missing letters. Turn it off to search for the exact typed text.",
+    "includeCompleted": "Include completed tasks",
+    "includeCompletedDescription": "Shows completed tasks alongside open tasks in the selected scope.",
+    "optionsLabel": "Quick search options",
+    "optionsTitle": "Quick search",
+    "searchAll": "Search tasks",
+    "searchByDescription": "Type to search task descriptions.",
+    "searchIncomplete": "Search incomplete tasks"
+  },
   "settings": {
     "autoSuggest": {
       "maxSuggestions": {
@@ -141,20 +188,45 @@
         "name": "Auto-suggest task content"
       }
     },
+    "capture": {
+      "heading": "Quick capture and dates",
+      "insertDescription": "Type /task or /задача in a note and select the suggestion. To assign a shortcut, find this command under Settings → Hotkeys."
+    },
     "dates": {
       "cancelledDate": {
         "description": "Enabling this will add a timestamp ❌ YYYY-MM-DD at the end when a task is toggled to cancelled.",
         "name": "Set cancelled date on every cancelled task"
       },
       "createdDate": {
-        "description": "Enabling this will add a timestamp ➕ YYYY-MM-DD before other date values, when a task is created with 'Create or edit task', or by completing a recurring task.",
-        "name": "Set created date on every added task"
+        "description": "Add today's date when you create a task with the form or generate the next occurrence of a recurring task.",
+        "name": "Created date from the form and for recurrences"
+      },
+      "autoCreatedDateInEditor": {
+        "description": "After the first title character on a new - [ ] line, today's date appears at the end without Enter. The note's context menu can override this setting.",
+        "name": "Created date while typing"
+      },
+      "autoCreatedTimeInEditor": {
+        "description": "Add the local time when a new task title starts, only when its created date is enabled (including the note override). If Enter creates an empty next checkbox, use the time of that Enter.",
+        "name": "Add creation time"
+      },
+      "dateInputOrder": {
+        "description": "For 04/11/2027, day first means 4 November and month first means 11 April. The task form previews the result.",
+        "name": "Day and month order",
+        "options": {
+          "dayFirst": "Day before month (DD/MM/YYYY)",
+          "monthFirst": "Month before day (MM/DD/YYYY)"
+        }
+      },
+      "taskDateRules": {
+        "description": "Fill dates on new tasks in a folder with a given tag. Preview the dates and Markdown before saving.",
+        "edit": "Edit date rules",
+        "name": "Folder and tag date rules"
       },
       "doneDate": {
         "description": "Enabling this will add a timestamp ✅ YYYY-MM-DD at the end when a task is toggled to done.",
         "name": "Set done date on every completed task"
       },
-      "heading": "Dates"
+      "heading": "Date stamps"
     },
     "datesFromFileNames": {
       "heading": "Dates from file names",
@@ -219,7 +291,7 @@
       "query": {
         "description": "A query that is automatically included at the start of every Tasks block in the vault. Useful for adding default filters, or layout options.",
         "placeholder": "For example...\npath does not include _templates/\nlimit 300\nshow urgency",
-        "shortDescription": "Instructions automatically included at the start of every Tasks block."
+        "shortDescription": "Instructions shared by all Tasks query blocks. Quick Search uses its filters for the working set."
       }
     },
     "postponeButton": {
@@ -365,6 +437,80 @@
     "taskEntry": {
       "heading": "Task entry"
     }
+  },
+  "taskEditor": {
+    "additionalFields": "Additional fields",
+    "calendarFor": "Calendar for {{field}}",
+    "cancel": "Cancel",
+    "configureFields": "Configure visible fields",
+    "create": "Create task",
+    "datePlaceholder": "e.g. tomorrow or 2027-04-11",
+    "description": "Description",
+    "edit": "Edit task",
+    "filledFields": "{{count}} filled",
+    "invalidFields": "Check these fields",
+    "onlyFutureDates": "Only future dates",
+    "save": "Save changes",
+    "today": "Today",
+    "todayFor": "{{field}} today",
+    "tomorrow": "Tomorrow",
+    "tomorrowFor": "{{field}} tomorrow"
+  },
+  "taskCapture": {
+    "applyRulesCommand": "Apply task date rules",
+    "dateRulesApplied": "Applied date rules to {{count}} task(s).",
+    "insertCommand": "Insert task line",
+    "insertSuggestion": "Insert a task line",
+    "noDateRulesApplied": "No task date rules were applied.",
+    "noteCreatedDate": {
+      "disable": "Disable for this note",
+      "enable": "Enable for this note",
+      "error": "Could not save this note's created-date setting.",
+      "inherit": "Inherit global setting",
+      "title": "Created date"
+    },
+    "openNoteFirst": "Open a Markdown note before inserting a task."
+  },
+  "taskDateRules": {
+    "actionHelp": "Try tomorrow, +3d (in 3 days), or 2027-11-04. none keeps the date empty, and diary uses the diary date in write mode. Leave a field blank to let a later rule set it.",
+    "actionPlaceholder": "Tomorrow, +3d, none, diary",
+    "addRule": "Add rule",
+    "description": "For each date, the first matching rule wins. The tag must be in the task line. A folder includes its subfolders, and a blank folder or * matches all folders. Dates entered by hand take priority.",
+    "datesHeading": "Task dates",
+    "diaryDateMode": {
+      "description": "Use the diary date as the reference for relative dates. To write the diary date itself, choose Write diary date and enter diary in a rule.",
+      "name": "Diary date",
+      "options": {
+        "infer": "Count from diary date",
+        "write": "Write diary date"
+      }
+    },
+    "fields": {
+      "created": "Created",
+      "due": "Due",
+      "scheduled": "Scheduled",
+      "start": "Start"
+    },
+    "folder": "Folder",
+    "folderPlaceholder": "Any or Projects/Work",
+    "matchHeading": "Match",
+    "moveDown": "Move rule down",
+    "moveUp": "Move rule up",
+    "preview": {
+      "description": "Try a folder and tag before saving the rule.",
+      "diaryDate": "Diary date",
+      "exampleTag": "#example",
+      "exampleTitle": "Prepare the release",
+      "global": "Global setting",
+      "markdown": "Markdown result:",
+      "noRule": "No rule matches this folder and task tag.",
+      "taskTitle": "Task title",
+      "title": "Preview"
+    },
+    "removeRule": "Remove rule",
+    "rule": "Rule {{number}}",
+    "tag": "Inline task tag",
+    "title": "Task date rules"
   },
   "taskFields": {
     "due": "Due",

@@ -1,5 +1,70 @@
 [
   {
+    "heading": "Quick capture and dates",
+    "cls": "tasks-capture-settings",
+    "items": [
+      {
+        "name": "Created date while typing",
+        "desc": "After the first title character on a new - [ ] line, today's date appears at the end without Enter. The note's context menu can override this setting.",
+        "aliases": [
+          "Date stamps"
+        ],
+        "render": "[Function]"
+      },
+      {
+        "name": "Add creation time",
+        "desc": "Add the local time when a new task title starts, only when its created date is enabled (including the note override). If Enter creates an empty next checkbox, use the time of that Enter.",
+        "aliases": [
+          "Date stamps"
+        ],
+        "render": "[Function]"
+      },
+      {
+        "name": "Insert task line",
+        "desc": "Type /task or /задача in a note and select the suggestion. To assign a shortcut, find this command under Settings → Hotkeys."
+      },
+      {
+        "name": "Day and month order",
+        "desc": "For 04/11/2027, day first means 4 November and month first means 11 April. The task form previews the result.",
+        "aliases": [
+          "Date stamps"
+        ],
+        "render": "[Function]"
+      },
+      {
+        "name": "Folder and tag date rules",
+        "desc": "Fill dates on new tasks in a folder with a given tag. Preview the dates and Markdown before saving.",
+        "aliases": [
+          "Date stamps"
+        ],
+        "render": "[Function]"
+      }
+    ],
+    "type": "group"
+  },
+  {
+    "heading": "Quick search",
+    "cls": "tasks-quick-search-settings",
+    "items": [
+      {
+        "name": "Where to search",
+        "desc": "Working set applies filters from the Global Query. Global Filter applies in both scopes.",
+        "render": "[Function]"
+      },
+      {
+        "name": "Include completed tasks",
+        "desc": "Shows completed tasks alongside open tasks in the selected scope.",
+        "render": "[Function]"
+      },
+      {
+        "name": "Fuzzy matching",
+        "desc": "Matches words with missing letters. Turn it off to search for the exact typed text.",
+        "render": "[Function]"
+      }
+    ],
+    "type": "group"
+  },
+  {
     "items": [
       {
         "name": "Task format",
@@ -197,7 +262,7 @@
       },
       {
         "name": "Global query",
-        "desc": "Instructions automatically included at the start of every Tasks block.",
+        "desc": "Instructions shared by all Tasks query blocks. Quick Search uses its filters for the working set.",
         "render": "[Function]"
       },
       {
@@ -214,14 +279,11 @@
     "type": "group"
   },
   {
-    "heading": "Dates",
+    "heading": "Date stamps",
     "items": [
       {
-        "name": "Set created date on every added task",
-        "desc": "Enabling this will add a timestamp ➕ YYYY-MM-DD before other date values, when a task is created with 'Create or edit task', or by completing a recurring task.",
-        "aliases": [
-          "Dates"
-        ],
+        "name": "Created date from the form and for recurrences",
+        "desc": "Add today's date when you create a task with the form or generate the next occurrence of a recurring task.",
         "render": "[Function]"
       },
       {

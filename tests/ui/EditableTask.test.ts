@@ -48,6 +48,8 @@ describe('EditableTask tests', () => {
               "blocking": [],
               "cancelledDate": "2023-07-06",
               "createdDate": "2023-07-01",
+              "dateInputOrder": "month-first",
+              "dateReference": 2024-05-01T00:00:00.000Z,
               "description": "Do exercises #todo #health",
               "doneDate": "2023-07-05",
               "dueDate": "2023-07-04",
@@ -231,11 +233,10 @@ describe('EditableTask tests', () => {
     });
 
     it('should honour the forwardOnly value', async () => {
+        vi.setSystemTime(new Date('2024-05-22')); // Wednesday 22nd May
         const task = new TaskBuilder().build();
         const allTasks: Task[] = [];
         const editableTask = EditableTask.fromTask(task, allTasks);
-
-        vi.setSystemTime(new Date('2024-05-22')); // Wednesday 22nd May
 
         editableTask.dueDate = 'tuesday';
         const tuesdayBefore = moment('2024-05-28T12:00:00.000Z');

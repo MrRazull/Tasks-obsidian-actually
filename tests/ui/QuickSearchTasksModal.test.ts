@@ -1,5 +1,5 @@
 import moment from 'moment';
-import { Notice } from 'obsidian';
+import { Component, Notice } from 'obsidian';
 
 import { TaskBuilder } from '../TestingTools/TaskBuilder';
 import { Priority } from '../../src/Task/Priority';
@@ -13,6 +13,8 @@ import { GlobalFilter } from '../../src/Config/GlobalFilter';
 import { Status } from '../../src/Statuses/Status';
 import { fromMarkdown } from '../TestingTools/TestHelpers';
 import { getTaskLineAndFile } from '../../src/Obsidian/File';
+import { GlobalQuery } from '../../src/Config/GlobalQuery';
+import { resetSettings, updateSettings } from '../../src/Config/Settings';
 
 vi.mock('obsidian', async () => ({
     ...(await vi.importActual('../__mocks__/obsidian')),
@@ -118,6 +120,54 @@ describe('Rendering matching tasks', () => {
         expect(getDescriptionTextContent(element)).toEqual('Write release notes');
         expect(getLocationTextContent(element)).toEqual('Release.md · Preparation');
         expect(getMetadata(element)).not.toBeNull();
+    });
+
+    it('unloads rendered row components before rendering the next input results', () => {
+        const modal = new QuickSearchTasksModal({} as any, () => tasks, vi.fn());
+        const unload = vi.spyOn(Component.prototype, 'unload');
+        try {
+            const firstSuggestions = modal.getSuggestions('release');
+            expect(firstSuggestions.length).toBeGreaterThan(0);
+            firstSuggestions.forEach((task) => modal.renderSuggestion(task, document.createElement('div')));
+
+            const secondSuggestions = modal.getSuggestions('completed');
+
+            expect(unload).toHaveBeenCalledTimes(firstSuggestions.length);
+            secondSuggestions.forEach((task) => modal.renderSuggestion(task, document.createElement('div')));
+            modal.onClose();
+
+            expect(unload).toHaveBeenCalledTimes(firstSuggestions.length + secondSuggestions.length);
+        } finally {
+            unload.mockRestore();
+        }
+    });
+
+    it('marks whole-index results outside Global Query scope and shows the source line snippet', () => {
+        const inWorkingScope = new TaskBuilder().description('Review release plan').path('Projects/Release.md').build();
+        const outsideWorkingScope = new TaskBuilder()
+            .description('Review release archive')
+            .path('Archive/Release.md')
+            .build();
+        const tasks = [inWorkingScope, outsideWorkingScope];
+
+        GlobalQuery.getInstance().set('path includes Projects');
+        updateSettings({ quickSearch: { fuzzyMatching: false, wholeIndex: true } });
+        try {
+            const modal = new QuickSearchTasksModal({} as any, () => tasks, vi.fn());
+            expect(modal.getSuggestions('release')).toContain(outsideWorkingScope);
+            const element = document.createElement('div');
+            modal.renderSuggestion(outsideWorkingScope, element);
+
+            expect(element.querySelector('.tasks-quick-search-result-scope-badge')?.textContent).toBe(
+                'Outside working set',
+            );
+            expect(element.querySelector('.tasks-quick-search-result-snippet')?.textContent).toBe(
+                outsideWorkingScope.originalMarkdown,
+            );
+        } finally {
+            GlobalQuery.getInstance().reset();
+            resetSettings();
+        }
     });
 
     it.each([

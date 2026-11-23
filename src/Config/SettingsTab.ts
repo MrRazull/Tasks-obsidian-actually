@@ -21,6 +21,8 @@ import type { StatusCollection } from '../Statuses/StatusCollection';
 import { createStatusRegistryReport } from '../Statuses/StatusRegistryReport';
 import { i18n } from '../i18n/i18n';
 import type { TasksEvents } from '../Obsidian/TasksEvents';
+import { DateRulesModal } from '../Capture/DateRulesModal';
+import { quickSearchOptions } from '../ui/QuickSearchOptionsModal';
 import * as Themes from './Themes';
 import {
     POSTPONE_DATE_FIELD_VALUES,
@@ -205,6 +207,8 @@ export class SettingsTab extends PluginSettingTab {
 
     public getSettingDefinitions(): SettingDefinitionItem[] {
         return [
+            this.captureGroup(),
+            this.quickSearchGroup(),
             this.globalDefaultsGroup(),
             this.searchesGroup(),
             this.datesGroup(),
@@ -213,6 +217,21 @@ export class SettingsTab extends PluginSettingTab {
             this.recurringTasksGroup(),
             this.taskEntryGroup(),
         ];
+    }
+
+    private quickSearchGroup(): SettingDefinitionItem {
+        return {
+            type: 'group',
+            cls: 'tasks-quick-search-settings',
+            heading: i18n.t('quickSearch.optionsTitle'),
+            items: quickSearchOptions(
+                () => getSettings().quickSearch,
+                async (changes) => {
+                    updateSettings({ quickSearch: changes });
+                    await this.plugin.saveSettings();
+                },
+            ),
+        };
     }
 
     // ---- Task format (general, no heading) --------------------------------
@@ -806,7 +825,78 @@ export class SettingsTab extends PluginSettingTab {
         await leaf.openFile(file);
     }
 
-    // ---- Dates ------------------------------------------------------------
+    private captureGroup(): SettingDefinitionItem {
+        return {
+            type: 'group',
+            cls: 'tasks-capture-settings',
+            heading: i18n.t('settings.capture.heading'),
+            items: [
+                {
+                    name: i18n.t('settings.dates.autoCreatedDateInEditor.name'),
+                    aliases: [i18n.t('settings.dates.heading')],
+                    desc: i18n.t('settings.dates.autoCreatedDateInEditor.description'),
+                    render: (setting) => {
+                        setting.settingEl.dataset.tasksSetting = 'auto-created-date';
+                        setting.addToggle((toggle) =>
+                            toggle
+                                .setValue(getSettings().autoCreatedDateInEditor)
+                                .onChange((value) => this.setControlValue('autoCreatedDateInEditor', value)),
+                        );
+                    },
+                },
+                {
+                    name: i18n.t('settings.dates.autoCreatedTimeInEditor.name'),
+                    aliases: [i18n.t('settings.dates.heading')],
+                    desc: i18n.t('settings.dates.autoCreatedTimeInEditor.description'),
+                    render: (setting) => {
+                        setting.settingEl.dataset.tasksSetting = 'auto-created-time';
+                        setting.addToggle((toggle) =>
+                            toggle
+                                .setValue(getSettings().autoCreatedTimeInEditor)
+                                .onChange((value) => this.setControlValue('autoCreatedTimeInEditor', value)),
+                        );
+                    },
+                },
+                {
+                    name: i18n.t('taskCapture.insertCommand'),
+                    desc: i18n.t('settings.capture.insertDescription'),
+                },
+                {
+                    name: i18n.t('settings.dates.dateInputOrder.name'),
+                    aliases: [i18n.t('settings.dates.heading')],
+                    desc: i18n.t('settings.dates.dateInputOrder.description'),
+                    render: (setting) => {
+                        setting.settingEl.dataset.tasksSetting = 'date-input-order';
+                        setting.addDropdown((dropdown) => {
+                            dropdown
+                                .addOption('month-first', i18n.t('settings.dates.dateInputOrder.options.monthFirst'))
+                                .addOption('day-first', i18n.t('settings.dates.dateInputOrder.options.dayFirst'))
+                                .setValue(getSettings().dateInputOrder)
+                                .onChange(async (value) => {
+                                    updateSettings({ dateInputOrder: value as Settings['dateInputOrder'] });
+                                    await this.plugin.saveSettings();
+                                });
+                        });
+                    },
+                },
+                {
+                    name: i18n.t('settings.dates.taskDateRules.name'),
+                    aliases: [i18n.t('settings.dates.heading')],
+                    desc: i18n.t('settings.dates.taskDateRules.description'),
+                    render: (setting) => {
+                        setting.settingEl.dataset.tasksSetting = 'date-rules';
+                        setting.addButton((button) => {
+                            button.setButtonText(i18n.t('settings.dates.taskDateRules.edit')).onClick(() => {
+                                new DateRulesModal(this.app, () => this.plugin.saveSettings()).open();
+                            });
+                        });
+                    },
+                },
+            ],
+        };
+    }
+
+    // ---- Date stamps from the task form and status changes ----------------
 
     private datesGroup(): SettingDefinitionItem {
         return {
@@ -815,7 +905,6 @@ export class SettingsTab extends PluginSettingTab {
             items: [
                 {
                     name: i18n.t('settings.dates.createdDate.name'),
-                    aliases: [i18n.t('settings.dates.heading')],
                     desc: i18n.t('settings.dates.createdDate.description'),
                     render: this.renderToggleWithDocs(
                         'setCreatedDate',

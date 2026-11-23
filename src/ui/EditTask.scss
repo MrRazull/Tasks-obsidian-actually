@@ -9,17 +9,12 @@
 }
 
 .tasks-modal {
-    section + section {
-            // Put some space when sections are one next to another
-            margin-top: 6px;
-    }
-
-    hr {
-        margin: 6px 0;
-    }
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-4-3);
 
     .tasks-modal-error {
-        border: 1px solid red !important;
+        border: 1px solid var(--text-error) !important;
     }
 
     .accesskey {
@@ -29,31 +24,205 @@
 }
 
 .tasks-modal-description-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-4-2);
+
+    > label {
+        font-weight: var(--font-weight-semibold, 600);
+    }
+
     textarea {
+        box-sizing: border-box;
         width: 100%;
         min-height: calc(var(--input-height) * 2);
         resize: vertical;
-        margin-top: 8px;
     }
 }
 
-.tasks-modal-priority-section {
+.tasks-modal-primary-dates-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-4-2);
+}
+
+.tasks-modal-primary-dates-grid {
     display: grid;
-    grid-template-columns: 6em auto auto auto;
-    grid-row-gap: 0.15em;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--size-4-2);
+}
+
+.tasks-modal-primary-date-field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--size-4-2) var(--size-4-3);
+    min-width: 0;
+    padding: var(--size-4-3);
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-m, 8px);
+    background: var(--background-secondary);
+
+    &:only-child {
+        grid-column: 1 / -1;
+    }
 
     > label {
-        grid-row-start: 1;
-        grid-row-end: 3;
+        flex: 0 0 100%;
+        font-weight: var(--font-weight-semibold, 600);
+    }
+
+    .tasks-modal-date-input {
+        flex: 0 0 100%;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .tasks-modal-parsed-date {
+        display: flex;
+        flex: 1 1 auto;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--size-4-1);
+        min-inline-size: 0;
+        max-inline-size: 100%;
+        overflow-wrap: anywhere;
+        font-size: var(--font-ui-small);
+    }
+
+    .tasks-modal-date-editor-picker {
+        max-inline-size: 100%;
+    }
+
+    .tasks-modal-date-quick-actions {
+        flex-wrap: wrap;
+        justify-content: end;
+        margin-inline-start: auto;
+        max-inline-size: 100%;
+    }
+
+    .tasks-modal-date-quick-action {
+        padding: var(--size-2-1) var(--size-4-2);
+        font-size: var(--font-ui-small);
+    }
+}
+
+.future-dates-only {
+    display: flex;
+    align-items: center;
+    gap: var(--size-4-2);
+    color: var(--text-muted);
+
+    input {
+        margin: 0;
+        top: 0;
+        accent-color: var(--interactive-accent);
+    }
+}
+
+.tasks-modal-additional-fields {
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-m, 8px);
+    background: var(--background-primary);
+
+    > summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--size-4-2);
+        padding: var(--size-4-3) var(--size-4-4);
+        cursor: pointer;
+        list-style: none;
+        font-weight: var(--font-weight-medium, 500);
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--background-modifier-border-focus);
+            outline-offset: -2px;
+            border-radius: var(--radius-m, 8px);
+        }
+    }
+
+    &[open] > summary {
+        border-bottom: 1px solid var(--background-modifier-border);
+    }
+}
+
+.tasks-modal-additional-fields-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--size-4-2);
+    min-width: 0;
+    margin-inline-start: auto;
+}
+
+.tasks-modal-additional-fields-count {
+    padding: var(--size-2-1) var(--size-4-2);
+    border-radius: 999px;
+    background: var(--background-modifier-hover);
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+    font-weight: var(--font-weight-normal, 400);
+    white-space: nowrap;
+}
+
+.tasks-modal-additional-fields-error {
+    color: var(--text-error);
+    font-size: var(--font-ui-small);
+    text-align: end;
+}
+
+.tasks-modal-additional-fields-chevron {
+    color: var(--text-muted);
+    font-size: 1.2em;
+    line-height: 1;
+    transition: transform 100ms ease-out;
+
+    .tasks-modal-additional-fields[open] > summary & {
+        transform: rotate(90deg);
+    }
+}
+
+.tasks-modal-additional-fields-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-4-4);
+    padding: var(--size-4-4);
+}
+
+.tasks-modal-optional-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(10em, 0.8fr);
+    gap: var(--size-4-4);
+    align-items: start;
+}
+
+.tasks-modal-priority-section {
+    min-width: 0;
+
+    > label {
+        display: block;
+        margin-bottom: var(--size-4-2);
+        font-weight: var(--font-weight-medium, 500);
     }
 
     .task-modal-priority-option-container {
-        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        gap: var(--size-4-1);
+        min-width: 0;
+        margin: 0 var(--size-4-3) var(--size-4-2) 0;
 
-        input + label {
+        label {
+            white-space: nowrap;
             font-size: var(--font-ui-small);
             border-radius: var(--input-radius);
-            padding: 2px 3px;
+            padding: var(--size-2-1) var(--size-4-2);
         }
 
         input {
@@ -62,11 +231,10 @@
 
         input:focus + label {
             box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
-            border-color: var(--background-modifier-border-focus);
         }
 
         input:checked + label {
-            font-weight: bold;
+            font-weight: var(--font-weight-semibold, 600);
         }
 
         input:not(:checked) + label > span:nth-child(4) {
@@ -75,152 +243,174 @@
     }
 }
 
-.tasks-modal-dates-section {
+.tasks-modal-status-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-4-2);
+    min-width: 0;
+
+    > label {
+        font-weight: var(--font-weight-medium, 500);
+    }
+
+    .status-editor-status-selector {
+        width: 100%;
+        min-width: 0;
+    }
+}
+
+.tasks-modal-optional-dates-section {
     display: grid;
-    grid-template-columns: 6.0em 13em auto;
-    column-gap: .5em;
-    row-gap: 5px;
+    grid-template-columns: minmax(6em, auto) minmax(0, 1fr) minmax(2.5em, auto);
+    column-gap: var(--size-4-3);
+    row-gap: var(--size-4-2);
     align-items: center;
 
-    label {
+    > label {
         grid-column: 1;
     }
 
     .tasks-modal-date-input {
-        min-width: 15em;
-    }
-
-    .tasks-modal-date-editor-picker {
-        margin-left: .5em;
+        grid-column: 2;
+        width: 100%;
+        min-width: 0;
     }
 
     .tasks-modal-parsed-date {
         grid-column: 3;
+        min-width: 0;
+        overflow-wrap: anywhere;
         font-size: var(--font-ui-small);
-    }
-
-    .future-dates-only {
-        grid-column-start: 1;
-        grid-column-end: 3;
-
-        input {
-            margin-left: 0.67em;
-            top: 2px;
-        }
-    }
-
-    .status-editor-status-selector {
-        grid-column: 2;
     }
 }
 
 .tasks-modal-dependencies-section {
     display: grid;
-    grid-template-columns: 6.0em auto;
-    column-gap: 0.5em;
-    row-gap: 5px;
-    align-items: center;
+    grid-template-columns: minmax(6em, auto) minmax(0, 1fr);
+    column-gap: var(--size-4-3);
+    row-gap: var(--size-4-2);
+    align-items: start;
 
-    .tasks-modal-dependency-input {
+    > label {
+        grid-column: 1;
+    }
+
+    > span {
         grid-column: 2;
         width: 100%;
+        min-width: 0;
+    }
+
+    .tasks-modal-dependency-input {
+        width: 100%;
+        min-width: 0;
     }
 
     .results-dependency {
         grid-column: 2;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .tasks-modal-dependencies-unavailable {
+        grid-column: 1 / -1;
+        color: var(--text-muted);
+        font-size: var(--font-ui-small);
     }
 }
 
 .tasks-modal-button-section {
     position: sticky;
     bottom: 0;
-    background-color: var(--modal-background);
-    padding-bottom: 16px;
-    padding-top: 16px;
+    z-index: 1;
     display: grid;
-    grid-template-columns: 3fr 1fr;
-    column-gap: .5em;
+    grid-template-columns: minmax(0, 3fr) minmax(6em, 1fr);
+    column-gap: var(--size-4-2);
+    margin-top: var(--size-4-1);
+    padding: var(--size-4-3) 0 16px;
+    background-color: var(--modal-background);
+
+    button {
+        min-height: var(--input-height);
+    }
 
     button:disabled {
         pointer-events: none !important;
-        opacity: 0.3 !important;
+        opacity: 0.4 !important;
     }
 }
 
 @media (max-width: 649px) {
-    .tasks-modal-priority-section {
-        grid-template-columns: 6em auto auto;
+    .tasks-modal-primary-dates-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
 
-        > label {
-            grid-row: 1 / span 3;
+    .tasks-modal-optional-controls {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tasks-modal-priority-section {
+        .task-modal-priority-option-container {
+            margin-inline-end: var(--size-4-2);
         }
     }
 }
 
 @media (max-width: 499px) {
-    .tasks-modal-priority-section {
-        grid-template-columns: 4em auto auto;
+    .tasks-modal-additional-fields-content {
+        padding: var(--size-4-3);
     }
 
-    .tasks-modal-dates-section {
-        grid-template-columns: 1fr;
-        grid-auto-columns: auto;
+    .tasks-modal-additional-fields-meta {
+        flex-basis: 100%;
+        justify-content: flex-start;
+        margin-inline-start: 0;
+    }
 
-        .tasks-modal-date-input {
-            grid-column: 1;
-        }
+    .tasks-modal-additional-fields-error {
+        text-align: start;
+    }
 
+    .tasks-modal-optional-dates-section {
+        grid-template-columns: minmax(0, 1fr);
+
+        > label,
+        .tasks-modal-date-input,
         .tasks-modal-parsed-date {
-            grid-column: 2;
-        }
-
-        .status-editor-status-selector {
             grid-column: 1;
         }
     }
 
     .tasks-modal-dependencies-section {
-        label {
-            grid-column: 1;
-        }
+        grid-template-columns: minmax(0, 1fr);
 
+        > label,
+        > span,
+        .tasks-modal-dependency-input,
         .results-dependency {
             grid-column: 1;
         }
     }
+
+    .tasks-modal-button-section {
+        grid-template-columns: minmax(0, 1.5fr) minmax(6em, 1fr);
+    }
 }
 
 @media (max-width: 399px) {
-    .tasks-modal-dates-section {
-        .status-editor-status-selector {
-            grid-column: 1;
-        }
-
-        > .tasks-modal-parsed-date {
-            grid-column: 1;
-        }
+    .tasks-modal-primary-date-field {
+        padding: var(--size-4-2);
     }
 
     .tasks-modal-priority-section {
-        grid-template-columns: 4em auto;
-
-        > label {
-            grid-row: 1 / span 6;
+        .task-modal-priority-option-container {
+            margin-inline-end: var(--size-4-1);
         }
-    }
-
-    .tasks-modal-dependencies-section {
-        grid-template-columns: 1fr;
-        grid-auto-columns: auto;
     }
 }
 
-@media (max-width: 259px) {
-    .tasks-modal-priority-section {
-        grid-template-columns: 1fr;
-
-        > label {
-            grid-row: 1;
-        }
+@media (prefers-reduced-motion: reduce) {
+    .tasks-modal-additional-fields-chevron {
+        transition: none;
     }
 }

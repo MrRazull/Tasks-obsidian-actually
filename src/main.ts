@@ -22,6 +22,9 @@ import { QueryFileDefaults } from './Query/QueryFileDefaults';
 import { LinkResolver } from './Task/LinkResolver';
 import { ObsidianLocalStorageProvider } from './Config/ObsidianLocalStorageProvider';
 import { EnableJsInTasksQueries } from './Config/EnableJsInTasksQueries';
+import { registerTaskPlanning } from './Planning/registerTaskPlanning';
+import { registerTaskCapture } from './Capture/registerTaskCapture';
+import { registerTaskTools } from './TaskTools';
 
 export default class TasksPlugin extends Plugin {
     private cache: Cache | undefined;
@@ -82,6 +85,9 @@ export default class TasksPlugin extends Plugin {
         this.registerEditorExtension(newLivePreviewExtension(this));
         this.registerEditorSuggest(new EditorSuggestor(this.app, getSettings(), this));
         new Commands({ plugin: this });
+        registerTaskPlanning(this);
+        registerTaskCapture(this);
+        registerTaskTools(this);
     }
 
     async loadTaskStatuses() {

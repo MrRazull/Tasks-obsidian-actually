@@ -123,17 +123,24 @@ export class EditorSuggestor extends EditorSuggest<SuggestInfoWithContext> {
         el.setText(value.displayText);
     }
 
-    async selectSuggestion(value: SuggestInfoWithContext, _evt: MouseEvent | KeyboardEvent) {
+    async selectSuggestion(value: SuggestInfoWithContext, evt: MouseEvent | KeyboardEvent) {
         const editor = value.context.editor;
+
+        const cursor = editor.getCursor();
+        const contextIsCurrent =
+            cursor.line === value.context.start.line && editor.getLine(cursor.line) === value.context.query;
+        if (!contextIsCurrent) {
+            this.close();
+            if (cursor.line === value.context.start.line && isEnterKeyEvent(evt)) {
+                this.dispatchEnterToEditor(editor);
+            }
+            return;
+        }
 
         if (value.suggestionType === 'empty') {
             // Close the suggestion dialog and simulate an Enter press to the editor
             this.close();
-            const eventClone = new KeyboardEvent('keydown', {
-                code: 'Enter',
-                key: 'Enter',
-            });
-            (editor as any)?.cm?.contentDOM?.dispatchEvent(eventClone);
+            this.dispatchEnterToEditor(editor);
             return;
         }
 
@@ -213,4 +220,18 @@ file: '${newTask.path}'
             await markdownFileInfo.save();
         }
     }
+
+    private dispatchEnterToEditor(editor: Editor): void {
+        const eventClone = new KeyboardEvent('keydown', {
+            code: 'Enter',
+            key: 'Enter',
+            bubbles: true,
+            cancelable: true,
+        });
+        (editor as any)?.cm?.contentDOM?.dispatchEvent(eventClone);
+    }
+}
+
+function isEnterKeyEvent(event: MouseEvent | KeyboardEvent): event is KeyboardEvent {
+    return event.type === 'keydown' && 'key' in event && (event.key === 'Enter' || event.code === 'Enter');
 }

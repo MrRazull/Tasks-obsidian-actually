@@ -309,3 +309,55 @@ describe('Recurrence - with removeScheduledDateOnRecurrence', () => {
         });
     });
 });
+
+describe('Recurrence.nextAfterDate', () => {
+    it('returns the first anchored calendar occurrence after the pause date and preserves relative dates', () => {
+        const recurrence = Recurrence.fromText({
+            recurrenceRuleText: 'every week',
+            occurrence: new Occurrence({
+                scheduledDate: moment('2025-01-30').startOf('day'),
+                dueDate: moment('2025-02-01').startOf('day'),
+            }),
+        });
+        const pauseDate = moment('2025-02-20').startOf('day');
+
+        const next = recurrence!.nextAfterDate(pauseDate);
+
+        expect(next?.dueDate).toEqualMoment(moment('2025-02-22'));
+        expect(next?.scheduledDate).toEqualMoment(moment('2025-02-20'));
+        expect(pauseDate).toEqualMoment(moment('2025-02-20'));
+    });
+
+    it('reanchors a completion-based recurrence at the pause-through date', () => {
+        const recurrence = Recurrence.fromText({
+            recurrenceRuleText: 'every week when done',
+            occurrence: new Occurrence({ dueDate: moment('2025-02-01').startOf('day') }),
+        });
+
+        const next = recurrence!.nextAfterDate(moment('2025-02-20'));
+
+        expect(next?.dueDate).toEqualMoment(moment('2025-02-27'));
+    });
+
+    it('does not move an already future completion-based instance backwards', () => {
+        const recurrence = Recurrence.fromText({
+            recurrenceRuleText: 'every week when done',
+            occurrence: new Occurrence({ dueDate: moment('2025-06-01').startOf('day') }),
+        });
+
+        const next = recurrence!.nextAfterDate(moment('2025-05-01'));
+
+        expect(next?.dueDate).toEqualMoment(moment('2025-06-08'));
+    });
+
+    it('keeps month-end recurrence dates when the pause date falls between monthly instances', () => {
+        const recurrence = Recurrence.fromText({
+            recurrenceRuleText: 'every month',
+            occurrence: new Occurrence({ dueDate: moment('2025-01-31').startOf('day') }),
+        });
+
+        const next = recurrence!.nextAfterDate(moment('2025-04-10'));
+
+        expect(next?.dueDate).toEqualMoment(moment('2025-04-30'));
+    });
+});

@@ -3,10 +3,11 @@ import moment from 'moment';
 import { taskFromLine } from '../../src/Commands/CreateOrEditTaskParser';
 import type { EditModalShowSettings } from '../../src/Config/EditModalShowSettings';
 import { GlobalFilter } from '../../src/Config/GlobalFilter';
-import { getSettings, resetSettings, updateSettings } from '../../src/Config/Settings';
+import { TASK_FORMATS, getSettings, resetSettings, updateSettings } from '../../src/Config/Settings';
 import { DateFallback } from '../../src/DateTime/DateFallback';
 import { StatusRegistry } from '../../src/Statuses/StatusRegistry';
 import type { Task } from '../../src/Task/Task';
+import { i18n } from '../../src/i18n/i18n';
 import EditTask from '../../src/ui/EditTask.svelte';
 import { verifyWithFileExtension } from '../TestingTools/ApprovalTestHelpers';
 import { verifyAllCombinations3Async } from '../TestingTools/CombinationApprovalsAsync';
@@ -586,6 +587,20 @@ describe('Task editing', () => {
             expect(await editFieldAndSave(line, 'due', '2024-01-01')).toEqual('- [ ] simple 📅 2024-01-01');
         });
 
+        it('should save a due date selected with the native date picker', async () => {
+            const task = taskFromLine({ line, path: '' });
+            const { waitForClose, onSubmit } = constructSerialisingOnSubmit(task);
+            const { result, container } = renderAndCheckModal(task, onSubmit);
+            const datePicker = getAndCheckRenderedElement<HTMLInputElement>(container, 'date-editor-picker-due');
+
+            await fireEvent.input(datePicker, { target: { value: '2024-01-02' } });
+            getAndCheckApplyButton(result).click();
+
+            expect(await waitForClose).toBe(
+                new TaskBuilder().description('simple').dueDate('2024-01-02').build().toFileLineString(),
+            );
+        });
+
         it('should edit and save scheduled date', async () => {
             expect(await editFieldAndSave(line, 'scheduled', '2024-01-01')).toEqual('- [ ] simple ⏳ 2024-01-01');
         });
@@ -791,6 +806,188 @@ describe('Hiding modal fields', () => {
         updateSettings({ isShownInEditModal: hideFields('before_this', 'after_this') });
 
         testElementNotRendered('line-after-dependencies');
+    });
+});
+
+describe('Initial modal state', () => {
+    it('should focus the description after opening', async () => {
+        const task = new TaskBuilder().description('Keep this focused').build();
+        const { container } = renderAndCheckModal(task, () => {});
+        const description = container.querySelector<HTMLTextAreaElement>('#description');
+
+        expect(description).not.toBeNull();
+        await waitFor(() => expect(container.ownerDocument.activeElement).toBe(description));
+    });
+
+    it('should keep due and scheduled dates in the primary form and collapse empty additional fields', () => {
+        const task = taskFromLine({ line: '- [ ] Fresh task', path: '' });
+        const { container } = renderAndCheckModal(task, () => {});
+        const additionalFields = container.querySelector<HTMLDetailsElement>('#tasks-modal-additional-fields');
+        const dueField = container.querySelector<HTMLElement>('[data-task-field="due"]');
+        const scheduledField = container.querySelector<HTMLElement>('[data-task-field="scheduled"]');
+
+        expect(additionalFields).not.toBeNull();
+        expect(additionalFields!.open).toBe(false);
+        expect(dueField?.contains(container.ownerDocument.getElementById('due'))).toBe(true);
+        expect(scheduledField?.contains(container.ownerDocument.getElementById('scheduled'))).toBe(true);
+        expect(additionalFields?.contains(container.ownerDocument.getElementById('due'))).toBe(false);
+        expect(additionalFields?.contains(container.ownerDocument.getElementById('scheduled'))).toBe(false);
+
+        const summary = additionalFields!.querySelector('summary');
+        expect(summary).not.toBeNull();
+        expect(summary!.tabIndex).toBe(0);
+    });
+
+    it('should keep a created-only task collapsed and preserve its date on Apply', async () => {
+        const task = new TaskBuilder().description('Keep the created date').createdDate('2024-05-01').build();
+        const { waitForClose, onSubmit } = constructSerialisingOnSubmit(task);
+        const { result, container } = renderAndCheckModal(task, onSubmit);
+        const additionalFields = container.querySelector<HTMLDetailsElement>('#tasks-modal-additional-fields');
+        const createdDate = getAndCheckRenderedElement<HTMLInputElement>(container, 'created');
+
+        expect(additionalFields).not.toBeNull();
+        expect(additionalFields!.open).toBe(false);
+        expect(createdDate.value).toBe('2024-05-01');
+
+        getAndCheckApplyButton(result).click();
+        expect(await waitForClose).toBe(task.toFileLineString());
+    });
+
+    it('should expand populated Start and preserve it when the disclosure is closed before Apply', async () => {
+        const task = new TaskBuilder().description('Keep the start date').startDate('2024-05-02').build();
+        const { waitForClose, onSubmit } = constructSerialisingOnSubmit(task);
+        const { result, container } = renderAndCheckModal(task, onSubmit);
+        const additionalFields = container.querySelector<HTMLDetailsElement>('#tasks-modal-additional-fields');
+        const startDate = getAndCheckRenderedElement<HTMLInputElement>(container, 'start');
+
+        expect(additionalFields).not.toBeNull();
+        expect(additionalFields!.open).toBe(true);
+        expect(startDate.value).toBe('2024-05-02');
+
+        await fireEvent.click(additionalFields!.querySelector('summary')!);
+        expect(additionalFields!.open).toBe(false);
+
+        getAndCheckApplyButton(result).click();
+        expect(await waitForClose).toBe(task.toFileLineString());
+    });
+
+    it('should expand additional fields to expose an invalid Created value', async () => {
+        const createdDateSymbol = TASK_FORMATS.tasksPluginEmoji.taskSerializer.symbols.createdDateSymbol;
+        const task = taskFromLine({ line: '- [ ] Invalid ' + createdDateSymbol + ' 2024-02-31', path: '' });
+        const { container } = renderAndCheckModal(task, () => {});
+        const additionalFields = container.querySelector<HTMLDetailsElement>('#tasks-modal-additional-fields');
+        const createdDate = getAndCheckRenderedElement<HTMLInputElement>(container, 'created');
+
+        expect(task.createdDate).not.toBeNull();
+        expect(task.createdDate?.isValid()).toBe(false);
+        expect(createdDate.value).toBe('Invalid date');
+        await waitFor(() => expect(additionalFields?.open).toBe(true));
+        expect(createdDate.classList.contains('tasks-modal-error')).toBe(true);
+    });
+
+    it('should keep a fresh task collapsed and save its setting-generated created date', async () => {
+        updateSettings({ setCreatedDate: true });
+
+        const task = taskFromLine({ line: '- [ ] ', path: '' });
+        const { waitForClose, onSubmit } = constructSerialisingOnSubmit(task);
+        const { result, container } = renderAndCheckModal(task, onSubmit);
+        const additionalFields = container.querySelector<HTMLDetailsElement>('#tasks-modal-additional-fields');
+        const createdDate = getAndCheckRenderedElement<HTMLInputElement>(container, 'created');
+        const description = getAndCheckRenderedElement<HTMLTextAreaElement>(container, 'description');
+
+        expect(createdDate.value).toBe(task.createdDate?.format('YYYY-MM-DD'));
+        expect(additionalFields?.open).toBe(false);
+
+        await fireEvent.input(description, { target: { value: 'New task' } });
+        getAndCheckApplyButton(result).click();
+
+        const savedLine = await waitForClose;
+        const savedTask = taskFromLine({ line: savedLine, path: '' });
+        expect(savedTask.description).toBe('New task');
+        expect(savedTask.createdDate?.format('YYYY-MM-DD')).toBe(createdDate.value);
+    });
+});
+
+describe('Date quick actions', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2024, 10, 27, 12));
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('should offer Today and Tomorrow for due and scheduled dates only', () => {
+        const task = taskFromLine({ line: '- [ ] A task', path: '' });
+        const { container } = renderAndCheckModal(task, () => {});
+        const quickActions = container.querySelectorAll<HTMLButtonElement>('.tasks-modal-date-quick-action');
+
+        expect(quickActions).toHaveLength(4);
+        expect(container.querySelectorAll('[data-task-field="due"] [data-date-quick-action]')).toHaveLength(2);
+        expect(container.querySelectorAll('[data-task-field="scheduled"] [data-date-quick-action]')).toHaveLength(2);
+        expect(container.querySelector('#tasks-modal-additional-fields [data-date-quick-action]')).toBeNull();
+
+        const dueToday = container.querySelector<HTMLButtonElement>(
+            '[data-task-field="due"] [data-date-quick-action="today"]',
+        );
+        const dueTomorrow = container.querySelector<HTMLButtonElement>(
+            '[data-task-field="due"] [data-date-quick-action="tomorrow"]',
+        );
+        const scheduledToday = container.querySelector<HTMLButtonElement>(
+            '[data-task-field="scheduled"] [data-date-quick-action="today"]',
+        );
+        const scheduledTomorrow = container.querySelector<HTMLButtonElement>(
+            '[data-task-field="scheduled"] [data-date-quick-action="tomorrow"]',
+        );
+
+        expect(dueToday?.getAttribute('aria-label')).toBe(
+            i18n.t('taskEditor.todayFor', { field: i18n.t('taskFields.due') }),
+        );
+        expect(dueTomorrow?.getAttribute('aria-label')).toBe(
+            i18n.t('taskEditor.tomorrowFor', { field: i18n.t('taskFields.due') }),
+        );
+        expect(scheduledToday?.getAttribute('aria-label')).toBe(
+            i18n.t('taskEditor.todayFor', { field: i18n.t('taskFields.scheduled') }),
+        );
+        expect(scheduledTomorrow?.getAttribute('aria-label')).toBe(
+            i18n.t('taskEditor.tomorrowFor', { field: i18n.t('taskFields.scheduled') }),
+        );
+    });
+
+    it('should set Today and Tomorrow relative to the local date', async () => {
+        const task = taskFromLine({ line: '- [ ] A task', path: '' });
+        const { container } = renderAndCheckModal(task, () => {});
+        const dueToday = container.querySelector<HTMLButtonElement>(
+            '[data-task-field="due"] [data-date-quick-action="today"]',
+        );
+        const scheduledTomorrow = container.querySelector<HTMLButtonElement>(
+            '[data-task-field="scheduled"] [data-date-quick-action="tomorrow"]',
+        );
+
+        await fireEvent.click(dueToday!);
+        await fireEvent.click(scheduledTomorrow!);
+
+        expect(getAndCheckRenderedElement<HTMLInputElement>(container, 'due').value).toBe(
+            moment().format('YYYY-MM-DD'),
+        );
+        expect(getAndCheckRenderedElement<HTMLInputElement>(container, 'scheduled').value).toBe(
+            moment().add(1, 'day').format('YYYY-MM-DD'),
+        );
+    });
+
+    it('should give each native date picker a unique, keyboard-accessible label', () => {
+        const task = taskFromLine({ line: '- [ ] A task', path: '' });
+        const { container } = renderAndCheckModal(task, () => {});
+        const pickers = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="date"]'));
+        const pickerIds = pickers.map((picker) => picker.id);
+
+        expect(pickers.length).toBeGreaterThan(1);
+        expect(new Set(pickerIds).size).toBe(pickerIds.length);
+        expect(pickers.every((picker) => picker.tabIndex === 0)).toBe(true);
+        expect(pickers.find((picker) => picker.id === 'date-editor-picker-due')?.getAttribute('aria-label')).toBe(
+            i18n.t('taskEditor.calendarFor', { field: i18n.t('taskFields.due') }),
+        );
     });
 });
 

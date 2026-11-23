@@ -1,4 +1,5 @@
 import type { App, CachedMetadata, Debouncer, Reference, TFile, Vault } from 'obsidian';
+import { StateEffect, StateField } from '@codemirror/state';
 import type { SimulatedFile } from '../Obsidian/SimulatedFile';
 import { MockDataLoader } from '../TestingTools/MockDataLoader';
 
@@ -10,6 +11,30 @@ export {};
  * not a lot to mock in particular.
  */
 export const mockApp = {} as unknown as App;
+
+/** Minimal editor metadata field for CodeMirror extension tests. */
+export const setEditorInfoFile = StateEffect.define<TFile | null>();
+export const editorInfoField = StateField.define<{ file: TFile | null }>({
+    create: () => ({ file: null }),
+    update: (value, transaction) => {
+        const fileEffect = transaction.effects.find((effect) => effect.is(setEditorInfoFile));
+        return fileEffect ? { file: fileEffect.value } : value;
+    },
+});
+
+export class EditorSuggest<T> {
+    declare protected suggestionType: T;
+
+    public closed = false;
+
+    constructor(_app: App) {}
+
+    close(): void {
+        this.closed = true;
+    }
+}
+
+export class MarkdownView {}
 
 /**
  * Creates a minimal Obsidian TFile for tests that only need file metadata.

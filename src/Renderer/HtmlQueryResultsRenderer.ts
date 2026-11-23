@@ -1,4 +1,4 @@
-import type { App, Component, TFile } from 'obsidian';
+import { type App, type Component, type TFile, setIcon } from 'obsidian';
 import { getSettings } from '../Config/Settings';
 import { postponeButtonTitle, shouldShowPostponeButton } from '../DateTime/Postponer';
 import type { IQuery } from '../IQuery';
@@ -11,6 +11,8 @@ import type { ListItem } from '../Task/ListItem';
 import type { Task } from '../Task/Task';
 import { PostponeMenu } from '../ui/Menus/PostponeMenu';
 import { showMenu } from '../ui/Menus/TaskEditingMenu';
+import { TaskUpdateModal } from '../TaskTools/TaskUpdateModal';
+import { i18n } from '../i18n/i18n';
 import type { BacklinksEventHandler, EditButtonClickHandler } from './QueryResultsRenderer';
 import { QueryResultsRendererBase } from './QueryResultsRendererBase';
 import { TaskLineRenderer, type TextRenderer } from './TaskLineRenderer';
@@ -190,6 +192,7 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
 
         if (!this.query.queryLayoutOptions.hideEditButton) {
             this.addEditButton(extrasSpan, task);
+            this.addUpdateButton(extrasSpan, task);
         }
 
         if (!this.query.queryLayoutOptions.hidePostponeButton && shouldShowPostponeButton(task)) {
@@ -214,6 +217,19 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
                 this.htmlQueryRendererParameters.allTasks(),
             ),
         );
+    }
+
+    private addUpdateButton(listItem: HTMLElement, task: Task) {
+        const update = listItem.createEl('a');
+        update.classList.add('tasks-add-update');
+        update.title = i18n.t('quickSearch.appendUpdate');
+        update.href = '#';
+        setIcon(update, 'plus');
+        update.addEventListener('click', (event: MouseEvent) => {
+            event.preventDefault();
+            event.stopPropagation();
+            new TaskUpdateModal({ app: this.obsidianApp, task }).open();
+        });
     }
 
     private addUrgency(listItem: HTMLElement, task: Task) {

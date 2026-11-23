@@ -3,174 +3,293 @@
     <label for="description">Description</label>
     <textarea id="description" class="tasks-modal-description" placeholder="Take out the trash"></textarea>
   </section>
-  <section class="tasks-modal-priority-section">
-    <label id="priority" for="priority-none">Priority</label>
-    <div class="task-modal-priority-option-container">
-      <input type="radio" id="priority-lowest" value="lowest" />
-      <label for="priority-lowest">
-        <span>Lowest</span>
+  <section class="tasks-modal-primary-dates-section">
+    <div class="tasks-modal-primary-dates-grid">
+      <div class="tasks-modal-primary-date-field" data-task-field="scheduled">
+        <label for="scheduled">Scheduled</label>
+        <input
+          type="text"
+          id="scheduled"
+          class="tasks-modal-date-input tasks-modal-error"
+          placeholder="e.g. tomorrow or 2027-04-11"
+          aria-invalid="true"
+          aria-describedby="date-editor-message-scheduled" />
+        <code class="tasks-modal-parsed-date" id="date-editor-message-scheduled">
+          ⏳
+          <i>invalid scheduled date</i>
+          <!---->
+        </code>
         <!---->
-        <span>⏬</span>
+        <div class="tasks-modal-date-quick-actions svelte-4znpw1">
+          <button
+            class="tasks-modal-date-quick-action svelte-4znpw1"
+            data-date-quick-action="today"
+            type="button"
+            aria-label="Scheduled today">
+            Today
+          </button>
+          <button
+            class="tasks-modal-date-quick-action svelte-4znpw1"
+            data-date-quick-action="tomorrow"
+            type="button"
+            aria-label="Scheduled tomorrow">
+            Tomorrow
+          </button>
+        </div>
         <!---->
-      </label>
-    </div>
-    <div class="task-modal-priority-option-container">
-      <input type="radio" id="priority-low" value="low" />
-      <label for="priority-low">
-        <span>Low</span>
         <!---->
-        <span>🔽</span>
-        <!---->
-      </label>
-    </div>
-    <div class="task-modal-priority-option-container">
-      <input type="radio" id="priority-none" value="none" />
-      <label for="priority-none">
-        <span>Normal</span>
-        <!---->
-        <!---->
-      </label>
-    </div>
-    <div class="task-modal-priority-option-container">
-      <input type="radio" id="priority-medium" value="medium" />
-      <label for="priority-medium">
-        <span>Medium</span>
-        <!---->
-        <span>🔼</span>
-        <!---->
-      </label>
-    </div>
-    <div class="task-modal-priority-option-container">
-      <input type="radio" id="priority-high" value="high" />
-      <label for="priority-high">
-        <span>High</span>
-        <!---->
-        <span>⏫</span>
-        <!---->
-      </label>
-    </div>
-    <div class="task-modal-priority-option-container">
-      <input type="radio" id="priority-highest" value="highest" />
-      <label for="priority-highest">
-        <span>Highest</span>
-        <!---->
-        <span>🔺</span>
-        <!---->
-      </label>
-    </div>
-    <!---->
-    <!---->
-  </section>
-  <hr id="line-after-priority" />
-  <!---->
-  <section class="tasks-modal-dates-section">
-    <label for="recurrence">Recurs</label>
-    <input id="recurrence" type="text" placeholder="Try 'every day when done'" class="tasks-modal-date-input" />
-    <code class="tasks-modal-parsed-date">
-      🔁
-      <i>not recurring</i>
+      </div>
       <!---->
-    </code>
-    <!---->
-    <label for="due">Due</label>
-    <input type="text" placeholder="Try 'Mon' or 'tm' then space" id="due" class="tasks-modal-date-input" />
-    <div class="tasks-modal-parsed-date">
-      📅
-      <input class="tasks-modal-date-editor-picker" type="date" id="date-editor-picker" tabindex="-1" />
-    </div>
-    <!---->
-    <!---->
-    <label for="scheduled">Scheduled</label>
-    <input
-      type="text"
-      placeholder="Try 'Mon' or 'tm' then space"
-      id="scheduled"
-      class="tasks-modal-date-input tasks-modal-error" />
-    <code class="tasks-modal-parsed-date">
-      ⏳
-      <i>invalid scheduled date</i>
+      <div class="tasks-modal-primary-date-field" data-task-field="due">
+        <label for="due">Due</label>
+        <input
+          type="text"
+          id="due"
+          class="tasks-modal-date-input"
+          placeholder="e.g. tomorrow or 2027-04-11"
+          aria-invalid="false" />
+        <div class="tasks-modal-parsed-date">
+          📅
+          <input
+            class="tasks-modal-date-editor-picker"
+            type="date"
+            id="date-editor-picker-due"
+            aria-label="Calendar for Due" />
+        </div>
+        <!---->
+        <div class="tasks-modal-date-quick-actions svelte-4znpw1">
+          <button
+            class="tasks-modal-date-quick-action svelte-4znpw1"
+            data-date-quick-action="today"
+            type="button"
+            aria-label="Due today">
+            Today
+          </button>
+          <button
+            class="tasks-modal-date-quick-action svelte-4znpw1"
+            data-date-quick-action="tomorrow"
+            type="button"
+            aria-label="Due tomorrow">
+            Tomorrow
+          </button>
+        </div>
+        <!---->
+        <!---->
+      </div>
       <!---->
-    </code>
-    <!---->
-    <!---->
-    <label for="start">Start</label>
-    <input type="text" placeholder="Try 'Mon' or 'tm' then space" id="start" class="tasks-modal-date-input" />
-    <div class="tasks-modal-parsed-date">
-      🛫
-      <input class="tasks-modal-date-editor-picker" type="date" id="date-editor-picker" tabindex="-1" />
     </div>
-    <!---->
-    <!---->
     <div class="future-dates-only" id="only-future-dates">
-      <label for="forwardOnly">Only future dates:</label>
+      <label for="forwardOnly">Only future dates</label>
       <input id="forwardOnly" type="checkbox" class="task-list-item-checkbox tasks-modal-checkbox" />
     </div>
     <!---->
   </section>
-  <hr id="line-after-happens-dates" />
   <!---->
-  <section class="tasks-modal-dependencies-section">
-    <!---->
-    <label for="blockedBy">Before this</label>
-    <span>
-      <input
-        class="tasks-modal-dependency-input"
-        type="text"
-        id="before_this"
-        placeholder="Search for tasks that the task being edited depends on..." />
-    </span>
-    <!---->
-    <!---->
-    <!---->
-    <label for="blocking">After this</label>
-    <span>
-      <input
-        class="tasks-modal-dependency-input"
-        type="text"
-        id="after_this"
-        placeholder="Search for tasks that depend on this task being done..." />
-    </span>
-    <!---->
-    <!---->
-    <!---->
-    <!---->
-  </section>
-  <hr id="line-after-dependencies" />
+  <details id="tasks-modal-additional-fields" class="tasks-modal-additional-fields" open="">
+    <summary>
+      <span>Additional fields</span>
+      <span class="tasks-modal-additional-fields-meta">
+        <span class="tasks-modal-additional-fields-count">1 filled</span>
+        <!---->
+        <!---->
+      </span>
+      <!---->
+      <span class="tasks-modal-additional-fields-chevron" aria-hidden="true">›</span>
+    </summary>
+    <div class="tasks-modal-additional-fields-content">
+      <div class="tasks-modal-optional-controls">
+        <section class="tasks-modal-priority-section">
+          <label id="priority" for="priority-none">Priority</label>
+          <div class="task-modal-priority-option-container">
+            <input type="radio" id="priority-lowest" value="lowest" />
+            <label for="priority-lowest">
+              <span>Lowest</span>
+              <!---->
+              <span>⏬</span>
+              <!---->
+            </label>
+          </div>
+          <div class="task-modal-priority-option-container">
+            <input type="radio" id="priority-low" value="low" />
+            <label for="priority-low">
+              <span>Low</span>
+              <!---->
+              <span>🔽</span>
+              <!---->
+            </label>
+          </div>
+          <div class="task-modal-priority-option-container">
+            <input type="radio" id="priority-none" value="none" />
+            <label for="priority-none">
+              <span>Normal</span>
+              <!---->
+              <!---->
+            </label>
+          </div>
+          <div class="task-modal-priority-option-container">
+            <input type="radio" id="priority-medium" value="medium" />
+            <label for="priority-medium">
+              <span>Medium</span>
+              <!---->
+              <span>🔼</span>
+              <!---->
+            </label>
+          </div>
+          <div class="task-modal-priority-option-container">
+            <input type="radio" id="priority-high" value="high" />
+            <label for="priority-high">
+              <span>High</span>
+              <!---->
+              <span>⏫</span>
+              <!---->
+            </label>
+          </div>
+          <div class="task-modal-priority-option-container">
+            <input type="radio" id="priority-highest" value="highest" />
+            <label for="priority-highest">
+              <span>Highest</span>
+              <!---->
+              <span>🔺</span>
+              <!---->
+            </label>
+          </div>
+          <!---->
+          <!---->
+        </section>
+        <!---->
+        <section class="tasks-modal-status-section">
+          <label for="status" id="status">Status</label>
+          <select id="status-type" class="status-editor-status-selector">
+            <option value=" ">Todo [ ]</option>
+            <option value="/">In Progress [/]</option>
+            <option value="x">Done [x]</option>
+            <option value="-">Cancelled [-]</option>
+          </select>
+          <!---->
+        </section>
+        <!---->
+      </div>
+      <!---->
+      <section class="tasks-modal-optional-dates-section">
+        <label for="recurrence">Recurs</label>
+        <input id="recurrence" type="text" placeholder="Try 'every day when done'" class="tasks-modal-date-input" />
+        <code class="tasks-modal-parsed-date">
+          🔁
+          <i>not recurring</i>
+          <!---->
+        </code>
+        <!---->
+      </section>
+      <!---->
+      <section class="tasks-modal-optional-dates-section">
+        <label for="start">Start</label>
+        <input
+          type="text"
+          id="start"
+          class="tasks-modal-date-input"
+          placeholder="e.g. tomorrow or 2027-04-11"
+          aria-invalid="false" />
+        <div class="tasks-modal-parsed-date">
+          🛫
+          <input
+            class="tasks-modal-date-editor-picker"
+            type="date"
+            id="date-editor-picker-start"
+            aria-label="Calendar for Start" />
+        </div>
+        <!---->
+        <!---->
+        <!---->
+      </section>
+      <!---->
+      <!---->
+      <section class="tasks-modal-dependencies-section">
+        <!---->
+        <label for="blockedBy">Before this</label>
+        <span>
+          <input
+            class="tasks-modal-dependency-input"
+            type="text"
+            id="before_this"
+            placeholder="Search for tasks that the task being edited depends on..." />
+        </span>
+        <!---->
+        <!---->
+        <!---->
+        <label for="blocking">After this</label>
+        <span>
+          <input
+            class="tasks-modal-dependency-input"
+            type="text"
+            id="after_this"
+            placeholder="Search for tasks that depend on this task being done..." />
+        </span>
+        <!---->
+        <!---->
+        <!---->
+        <!---->
+      </section>
+      <!---->
+      <section class="tasks-modal-optional-dates-section">
+        <label for="created">Created</label>
+        <input
+          type="text"
+          id="created"
+          class="tasks-modal-date-input"
+          placeholder="e.g. tomorrow or 2027-04-11"
+          aria-invalid="false" />
+        <div class="tasks-modal-parsed-date">
+          ➕
+          <input
+            class="tasks-modal-date-editor-picker"
+            type="date"
+            id="date-editor-picker-created"
+            aria-label="Calendar for Created" />
+        </div>
+        <!---->
+        <!---->
+        <!---->
+        <label for="done">Done</label>
+        <input
+          type="text"
+          id="done"
+          class="tasks-modal-date-input"
+          placeholder="e.g. tomorrow or 2027-04-11"
+          aria-invalid="false" />
+        <div class="tasks-modal-parsed-date">
+          ✅
+          <input
+            class="tasks-modal-date-editor-picker"
+            type="date"
+            id="date-editor-picker-done"
+            aria-label="Calendar for Done" />
+        </div>
+        <!---->
+        <!---->
+        <!---->
+        <label for="cancelled">Cancelled</label>
+        <input
+          type="text"
+          id="cancelled"
+          class="tasks-modal-date-input"
+          placeholder="e.g. tomorrow or 2027-04-11"
+          aria-invalid="false" />
+        <div class="tasks-modal-parsed-date">
+          ❌
+          <input
+            class="tasks-modal-date-editor-picker"
+            type="date"
+            id="date-editor-picker-cancelled"
+            aria-label="Calendar for Cancelled" />
+        </div>
+        <!---->
+        <!---->
+        <!---->
+      </section>
+      <!---->
+    </div>
+  </details>
   <!---->
-  <section class="tasks-modal-dates-section">
-    <label for="status" id="status">Status</label>
-    <select id="status-type" class="status-editor-status-selector">
-      <option value=" ">Todo [ ]</option>
-      <option value="/">In Progress [/]</option>
-      <option value="x">Done [x]</option>
-      <option value="-">Cancelled [-]</option>
-    </select>
-    <!---->
-    <label for="created">Created</label>
-    <input type="text" placeholder="Try 'Mon' or 'tm' then space" id="created" class="tasks-modal-date-input" />
-    <div class="tasks-modal-parsed-date">
-      ➕
-      <input class="tasks-modal-date-editor-picker" type="date" id="date-editor-picker" tabindex="-1" />
-    </div>
-    <!---->
-    <!---->
-    <label for="done">Done</label>
-    <input type="text" placeholder="Try 'Mon' or 'tm' then space" id="done" class="tasks-modal-date-input" />
-    <div class="tasks-modal-parsed-date">
-      ✅
-      <input class="tasks-modal-date-editor-picker" type="date" id="date-editor-picker" tabindex="-1" />
-    </div>
-    <!---->
-    <!---->
-    <label for="cancelled">Cancelled</label>
-    <input type="text" placeholder="Try 'Mon' or 'tm' then space" id="cancelled" class="tasks-modal-date-input" />
-    <div class="tasks-modal-parsed-date">
-      ❌
-      <input class="tasks-modal-date-editor-picker" type="date" id="date-editor-picker" tabindex="-1" />
-    </div>
-    <!---->
-    <!---->
-  </section>
   <section class="tasks-modal-button-section">
     <button type="submit" class="mod-cta" disabled="">Apply</button>
     <button type="button">Cancel</button>

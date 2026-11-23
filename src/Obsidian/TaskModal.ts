@@ -6,6 +6,7 @@ import EditTask from '../ui/EditTask.svelte';
 import type { Task } from '../Task/Task';
 import { StatusRegistry } from '../Statuses/StatusRegistry';
 import { Status } from '../Statuses/Status';
+import { i18n } from '../i18n/i18n';
 import { OptionsModal } from './OptionsModal';
 
 export interface TaskModalParams {
@@ -22,6 +23,9 @@ export class TaskModal extends Modal {
     public readonly onSaveSettings: () => Promise<void>;
     public readonly onSubmit: (updatedTasks: Task[]) => void;
     public readonly allTasks: Task[];
+    private readonly onCancel?: () => void;
+    private completed = false;
+    private submitting = false;
     private _editTaskComponent: ReturnType<typeof mount> | undefined;
 
     constructor({ app, task, onSaveSettings, onSubmit, onCancel, allTasks }: TaskModalParams) {
@@ -30,21 +34,26 @@ export class TaskModal extends Modal {
         this.task = task;
         this.allTasks = allTasks;
         this.onSaveSettings = onSaveSettings;
+        this.onCancel = onCancel;
         this.onSubmit = (updatedTasks: Task[]) => {
+            if (this.completed) {
+                return;
+            }
             if (updatedTasks.length > 0) {
                 onSubmit(updatedTasks);
-            } else if (onCancel) {
-                onCancel();
+                this.completed = true;
             }
             this.close();
         };
     }
 
     public onOpen(): void {
-        this.titleEl.setText('Create or edit Task');
-        this.modalEl.addClass('tasks-edit-modal-container');
+        const isEdit = this.task.originalMarkdown.trim() !== '' && this.task.description.trim() !== '';
+        this.setTitle(isEdit ? i18n.t('taskEditor.edit') : i18n.t('taskEditor.create'));
+        this.modalEl.classList.add('tasks-edit-modal-container');
 
         const optionsButton = this.modalEl.createEl('button', {
+            attr: { type: 'button', 'aria-label': i18n.t('taskEditor.configureFields') },
             cls: [
                 // Add same classes as the default Obsidian modal close button:
                 'modal-close-button',
@@ -74,6 +83,10 @@ export class TaskModal extends Modal {
                 statusOptions: statusOptions,
                 onSubmit: this.onSubmit,
                 allTasks: this.allTasks,
+                submitLabel: isEdit ? i18n.t('taskEditor.save') : i18n.t('taskEditor.create'),
+                onSubmittingChange: (submitting: boolean) => {
+                    this.submitting = submitting;
+                },
             },
         });
     }
@@ -92,6 +105,13 @@ export class TaskModal extends Modal {
         return statusOptions;
     }
 
+    public close(): void {
+        // Saving can write linked tasks before the edited line is delivered.
+        if (!this.submitting || this.completed) {
+            super.close();
+        }
+    }
+
     public onClose(): void {
         if (this._editTaskComponent) {
             void unmount(this._editTaskComponent);
@@ -99,5 +119,9 @@ export class TaskModal extends Modal {
         }
         const { contentEl } = this;
         contentEl.empty();
+        if (!this.completed) {
+            this.completed = true;
+            this.onCancel?.();
+        }
     }
 }

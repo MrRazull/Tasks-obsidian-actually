@@ -1,5 +1,5 @@
 import moment from 'moment';
-import { findTasksByDescription } from '../../src/lib/QuickSearchTasks';
+import { QuickSearchTaskSearch, findTasksByDescription } from '../../src/lib/QuickSearchTasks';
 import { Status } from '../../src/Statuses/Status';
 import { TaskBuilder } from '../TestingTools/TaskBuilder';
 import { fromLines } from '../TestingTools/TestHelpers';
@@ -52,7 +52,7 @@ afterEach(() => {
     resetSettings();
 });
 
-function searchTasks(tasks: readonly Task[], query: string, quickSearch: QuickSearchSettings): Task[] {
+function searchTasks(tasks: readonly Task[], query: string, quickSearch: Partial<QuickSearchSettings>): Task[] {
     updateSettings({
         quickSearch,
     });
@@ -69,6 +69,14 @@ describe('test data', () => {
 describe('search eligibility', () => {
     it('should return only incomplete tasks', () => {
         expect(searchTasks(tasks, 'release', { fuzzyMatching: false })).toEqual([
+            reviewRELEASEChecklist,
+            writeReleaseNotes,
+        ]);
+    });
+
+    it('should include completed tasks when the search option is enabled', () => {
+        expect(searchTasks(tasks, 'release', { fuzzyMatching: false, includeCompleted: true })).toEqual([
+            releaseCompleted,
             reviewRELEASEChecklist,
             writeReleaseNotes,
         ]);
@@ -107,6 +115,18 @@ describe('description matching', () => {
 });
 
 describe('Global Query integration', () => {
+    it('should apply Global Query filters to completed tasks', () => {
+        const published = new TaskBuilder()
+            .description('Publish release')
+            .status(Status.DONE)
+            .path('Projects/Release.md')
+            .build();
+        GlobalQuery.getInstance().set('path includes Projects');
+
+        const matches = searchTasks([published, ...tasks], 'release', { fuzzyMatching: false, includeCompleted: true });
+        expect(matches).toEqual([published, reviewRELEASEChecklist, writeReleaseNotes]);
+    });
+
     type GlobalQueryTestCase = [
         testName: string,
         query: string,
@@ -178,6 +198,113 @@ describe('Global Query integration', () => {
             expect(foundDescriptions).toEqual(expectedFoundDescriptions);
         },
     );
+});
+
+describe('working-scope and whole-index search', () => {
+    const inWorkingSet = new TaskBuilder().description('Review release notes').path('Projects/Release.md').build();
+    const outsideWorkingSet = new TaskBuilder()
+        .description('Review release archive')
+        .path('Archive/Release.md')
+        .build();
+
+    it('uses Global Query by default and labels out-of-scope results in whole-index mode', () => {
+        const searcher = new QuickSearchTaskSearch();
+        GlobalQuery.getInstance().set('path includes Projects');
+
+        const workingResults = searcher.search([inWorkingSet, outsideWorkingSet], 'release');
+        expect(workingResults.results.map((result) => result.task)).toEqual([inWorkingSet]);
+        expect(workingResults.results[0].outsideWorkingScope).toBe(false);
+
+        updateSettings({ quickSearch: { wholeIndex: true } });
+        const wholeIndexResults = searcher.search([inWorkingSet, outsideWorkingSet], 'release');
+        expect(wholeIndexResults.results.map((result) => result.task)).toEqual([inWorkingSet, outsideWorkingSet]);
+        expect(wholeIndexResults.results.map((result) => result.outsideWorkingScope)).toEqual([false, true]);
+    });
+
+    it('shows the existing fallback clearly when Global Query is invalid', () => {
+        GlobalQuery.getInstance().set('INVALID QUERY INSTRUCTION');
+        updateSettings({ quickSearch: { fuzzyMatching: false } });
+
+        const result = new QuickSearchTaskSearch().search([inWorkingSet, outsideWorkingSet], 'release');
+
+        expect(new Set(result.results.map((match) => match.task))).toEqual(new Set([inWorkingSet, outsideWorkingSet]));
+        expect(result.results.some((match) => match.outsideWorkingScope)).toBe(false);
+        expect(result.globalQueryError).toContain('Problem');
+    });
+
+    it.each([false, true])('honours completion visibility in wholeIndex=%s mode', (wholeIndex) => {
+        const completedInWorkingScope = new TaskBuilder()
+            .description('Review release completed')
+            .path('Projects/Completed.md')
+            .status(Status.DONE)
+            .build();
+        const completedOutsideWorkingScope = new TaskBuilder()
+            .description('Review release archive')
+            .path('Archive/Release.md')
+            .status(Status.DONE)
+            .build();
+        const tasks = [inWorkingSet, outsideWorkingSet, completedInWorkingScope, completedOutsideWorkingScope];
+        const searcher = new QuickSearchTaskSearch();
+        GlobalQuery.getInstance().set('path includes Projects');
+        updateSettings({ quickSearch: { fuzzyMatching: false, wholeIndex, includeCompleted: false } });
+
+        const incompleteResults = searcher.search(tasks, 'release');
+        expect(incompleteResults.results.map((item) => item.task)).not.toContain(completedInWorkingScope);
+        expect(incompleteResults.results.map((item) => item.task)).not.toContain(completedOutsideWorkingScope);
+        updateSettings({ quickSearch: { includeCompleted: true } });
+        const completedVisible = searcher.search(tasks, 'release');
+        expect(completedVisible.results.map((item) => item.task)).toContain(completedInWorkingScope);
+        expect(completedVisible.results.map((item) => item.task).includes(completedOutsideWorkingScope)).toBe(
+            wholeIndex,
+        );
+        const completedOutsideWorkingScopeResult = completedVisible.results.find(
+            (item) => item.task === completedOutsideWorkingScope,
+        );
+        expect(completedOutsideWorkingScopeResult !== undefined).toBe(wholeIndex);
+        if (completedOutsideWorkingScopeResult !== undefined) {
+            expect(completedOutsideWorkingScopeResult.outsideWorkingScope).toBe(true);
+        }
+    });
+
+    it('returns the same results when incremental candidates are reused', () => {
+        const searcher = new QuickSearchTaskSearch();
+        const sequence = ['r', 're', 'rel', 'rele', 'relea', 'release'];
+
+        for (const query of sequence) {
+            expect(searcher.search(tasks, query).results.map((result) => result.task)).toEqual(
+                findTasksByDescription(tasks, query),
+            );
+        }
+    });
+
+    it('uses exact lower-case prefixes without trimming for substring candidate reuse', () => {
+        const taskWithSpace = new TaskBuilder().description('release plan').build();
+        const taskWithoutSpace = new TaskBuilder().description('released item').build();
+        const candidateTasks = [taskWithSpace, taskWithoutSpace];
+        const searcher = new QuickSearchTaskSearch();
+        updateSettings({ quickSearch: { fuzzyMatching: false } });
+
+        expect(new Set(searcher.search(candidateTasks, 'Release ').results.map(({ task }) => task))).toEqual(
+            new Set([taskWithSpace]),
+        );
+        expect(new Set(searcher.search(candidateTasks, 'Release').results.map(({ task }) => task))).toEqual(
+            new Set([taskWithSpace, taskWithoutSpace]),
+        );
+    });
+
+    it('drops candidate cache state while fuzzy matching is enabled', () => {
+        const searcher = new QuickSearchTaskSearch();
+        updateSettings({ quickSearch: { fuzzyMatching: false } });
+        searcher.search(tasks, 're');
+        expect(Reflect.get(searcher, 'previousTasks')).toBe(tasks);
+
+        updateSettings({ quickSearch: { fuzzyMatching: true } });
+        searcher.search(tasks, 'rel');
+
+        expect(Reflect.get(searcher, 'previousTasks')).toBeUndefined();
+        expect(Reflect.get(searcher, 'previousQuery')).toBe('');
+        expect(Reflect.get(searcher, 'previousMatches')).toEqual([]);
+    });
 });
 
 describe('sorting matched tasks', () => {

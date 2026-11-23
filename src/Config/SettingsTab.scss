@@ -34,3 +34,42 @@ textarea.tasks-global-query-textarea {
     font-family: var(--font-monospace);
     resize: vertical;
 }
+
+.modal.tasks-date-rules-modal {
+    --dialog-width: 880px;
+}
+
+.tasks-date-rules-body {
+    display: grid;
+    gap: var(--size-4-4);
+    align-items: start;
+}
+
+.tasks-date-rule,
+.tasks-date-rule-preview {
+    min-width: 0;
+    padding: var(--size-4-3);
+    margin-block-end: var(--size-4-3);
+    border: var(--border-width) solid var(--background-modifier-border);
+    border-radius: var(--radius-m);
+}
+
+.tasks-date-rule h4,
+.tasks-date-rule-preview > h3 {
+    margin: 0.5em 0;
+}
+
+.tasks-date-rule-preview-result {
+    padding: var(--size-4-2);
+    background-color: var(--background-secondary);
+    border-radius: var(--radius-s);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+@media (min-width: 840px) {
+    .tasks-date-rules-body {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+    }
+}

@@ -22,6 +22,17 @@ type TaskDescriptionMatcher = (description: string) => TaskDescriptionMatch | nu
 interface ScoredTaskMatch {
     task: Task;
     score: number;
+    inWorkingScope: boolean;
+}
+
+export interface QuickSearchTaskResult {
+    task: Task;
+    outsideWorkingScope: boolean;
+}
+
+export interface QuickSearchSearchResult {
+    results: QuickSearchTaskResult[];
+    globalQueryError?: string;
 }
 
 /**
@@ -37,27 +48,92 @@ interface ScoredTaskMatch {
  * @return {Task[]} An array of tasks that match the given query, sorted accordingly.
  */
 export function findTasksByDescription(tasks: readonly Task[], query: string): Task[] {
-    const matchDescription = createDescriptionMatcher(query);
-    if (matchDescription === null) {
-        return [];
+    return new QuickSearchTaskSearch().search(tasks, query).results.map((result) => result.task);
+}
+
+/**
+ * Stateful search helper used by the Quick Search modal. Substring matches only become more restrictive
+ * as a case-insensitive query prefix grows, so the next input event can reuse the previous candidates.
+ */
+export class QuickSearchTaskSearch {
+    private previousTasks: readonly Task[] | undefined;
+    private previousQuery = '';
+    private previousScopeKey = '';
+    private previousMatches: Task[] = [];
+
+    public search(tasks: readonly Task[], query: string): QuickSearchSearchResult {
+        const settings = getSettings();
+        const { fuzzyMatching, includeCompleted, wholeIndex } = settings.quickSearch;
+        const globalQuery = getGlobalQuery();
+        const scopeKey = JSON.stringify([
+            wholeIndex,
+            includeCompleted,
+            fuzzyMatching,
+            globalQuery.source,
+            settings.presets,
+        ]);
+        const normalizedQuery = query.trim().toLowerCase();
+        if (normalizedQuery === '') {
+            this.reset();
+            return {
+                results: [],
+                globalQueryError: globalQuery.error,
+            };
+        }
+
+        if (fuzzyMatching) {
+            // Fuzzy matching is not covered by the prefix-reuse assumption used here.
+            this.reset();
+        }
+
+        const lowerCaseQuery = query.toLowerCase();
+        const canReusePreviousMatches =
+            !fuzzyMatching &&
+            this.previousTasks === tasks &&
+            this.previousScopeKey === scopeKey &&
+            this.previousQuery !== '' &&
+            lowerCaseQuery.startsWith(this.previousQuery);
+        const candidates = canReusePreviousMatches ? this.previousMatches : tasks;
+        const matchDescription = createDescriptionMatcher(query, fuzzyMatching);
+        const searchInfo = new SearchInfo(undefined, tasks as Task[]);
+        const matches = findTaskMatches(
+            candidates,
+            searchInfo,
+            matchDescription,
+            includeCompleted,
+            globalQuery.filters,
+            wholeIndex,
+        );
+
+        if (!fuzzyMatching) {
+            this.previousTasks = tasks;
+            this.previousQuery = lowerCaseQuery;
+            this.previousScopeKey = scopeKey;
+            this.previousMatches = matches.map((match) => match.task);
+        }
+
+        return {
+            results: sortTaskMatches(matches, searchInfo).map((match) => ({
+                task: match.task,
+                outsideWorkingScope: wholeIndex && globalQuery.error === undefined && !match.inWorkingScope,
+            })),
+            globalQueryError: globalQuery.error,
+        };
     }
 
-    const searchInfo = SearchInfo.fromAllTasks([...tasks]);
-
-    const matches = findTaskMatches(tasks, searchInfo, matchDescription);
-
-    return sortTaskMatches(matches, searchInfo).map((match) => match.task);
+    private reset(): void {
+        this.previousTasks = undefined;
+        this.previousQuery = '';
+        this.previousScopeKey = '';
+        this.previousMatches = [];
+    }
 }
 
 // -----------------------------------------------------------------------
 // Helper functions for checking eligibility, independent of query string.
 // -----------------------------------------------------------------------
 
-function shouldIncludeTaskInSearch(task: Task): boolean {
-    return !task.isDone;
-}
-
-function getGlobalQueryFilters(): Filter[] {
+function getGlobalQuery(): { source: string; filters: Filter[]; error?: string } {
     // The placeholder presents mechanism results in an exception being thrown
     // if we do not provide a location for the query source file,
     // and the Global Query contains placeholder presets as {{preset.simple}}:
@@ -71,12 +147,16 @@ function getGlobalQueryFilters(): Filter[] {
     const query = GlobalQuery.getInstance().query(dummyTasksFile);
     if (query.error !== undefined) {
         // Silently ignore invalid Global Query
-        return [];
+        return { source: query.source, filters: [], error: query.error };
     }
-    return query.filters;
+    return { source: query.source, filters: query.filters };
 }
 
 function taskMatchesGlobalQuery(globalQueryFilters: Filter[], task: Task, searchInfo: SearchInfo): boolean {
+    if (globalQueryFilters.length === 0) {
+        return true;
+    }
+
     try {
         return globalQueryFilters.every((filter) => filter.filterFunction(task, searchInfo));
     } catch {
@@ -89,12 +169,8 @@ function taskMatchesGlobalQuery(globalQueryFilters: Filter[], task: Task, search
 // Helper functions for filtering on the query string.
 // -----------------------------------------------------------------------
 
-function createDescriptionMatcher(query: string): TaskDescriptionMatcher | null {
-    if (query.trim() === '') {
-        return null;
-    }
-
-    if (getSettings().quickSearch.fuzzyMatching) {
+function createDescriptionMatcher(query: string, fuzzyMatching: boolean): TaskDescriptionMatcher {
+    if (fuzzyMatching) {
         return prepareFuzzySearch(query);
     }
 
@@ -102,43 +178,26 @@ function createDescriptionMatcher(query: string): TaskDescriptionMatcher | null 
     return (description: string) => (description.toLowerCase().includes(normalizedQuery) ? { score: 0 } : null);
 }
 
-function getQuickSearchMatch(
-    task: Task,
-    globalQueryFilters: Filter[],
-    searchInfo: SearchInfo,
-    matchDescription: TaskDescriptionMatcher,
-): ScoredTaskMatch | null {
-    if (!shouldIncludeTaskInSearch(task)) {
-        return null;
-    }
-
-    if (!taskMatchesGlobalQuery(globalQueryFilters, task, searchInfo)) {
-        return null;
-    }
-
-    const match = matchDescription(task.descriptionWithoutTags);
-    if (match === null) {
-        return null;
-    }
-
-    return { task, score: match.score };
-}
-
 function findTaskMatches(
     tasks: readonly Task[],
     searchInfo: SearchInfo,
     matchDescription: TaskDescriptionMatcher,
+    includeCompleted: boolean,
+    globalQueryFilters: Filter[],
+    wholeIndex: boolean,
 ): ScoredTaskMatch[] {
-    // Many users will have defined a Global Query in their Tasks settings,
-    // such as to tell Tasks to ignore tasks that are in their Template folder.
-    // So we want Quick Search to only return tasks that match the filters in the Global Query.
-    const globalQueryFilters = getGlobalQueryFilters();
-
     const matches: ScoredTaskMatch[] = [];
     for (const task of tasks) {
-        const match = getQuickSearchMatch(task, globalQueryFilters, searchInfo, matchDescription);
-        if (match !== null) {
-            matches.push(match);
+        if (!includeCompleted && task.isDone) {
+            continue;
+        }
+        const match = matchDescription(task.descriptionWithoutTags);
+        if (match === null) {
+            continue;
+        }
+        const inWorkingScope = taskMatchesGlobalQuery(globalQueryFilters, task, searchInfo);
+        if (wholeIndex || inWorkingScope) {
+            matches.push({ task, score: match.score, inWorkingScope });
         }
     }
 
@@ -150,20 +209,23 @@ function findTaskMatches(
 // -----------------------------------------------------------------------
 
 function sortTaskMatches(matches: ScoredTaskMatch[], searchInfo: SearchInfo): ScoredTaskMatch[] {
-    const tasksInDefaultOrder = sortTasksByDescription(
-        matches.map((match) => match.task),
-        searchInfo,
-    );
-
-    const defaultOrder = new Map(tasksInDefaultOrder.map((task, index) => [task, index]));
-
-    return matches.sort((a, b) => b.score - a.score || defaultOrder.get(a.task)! - defaultOrder.get(b.task)!);
-}
-
-function sortTasksByDescription(results: Task[], searchInfo: SearchInfo): Task[] {
-    // Sort the results by description, using same logic as the 'sort by description' instruction.
-    const sorter = new DescriptionField().createNormalSorter();
-    // And if the descriptions are identical, sort the tasks by the
-    // default Tasks order used in Tasks queries.
-    return Sort.by([sorter], results, searchInfo);
+    // Keep the existing ordering: fuzzy score first, then description, then the default Tasks order.
+    // Combining those comparisons avoids sorting once to build an order map and then sorting again by score.
+    const comparators = [
+        new DescriptionField().comparator(),
+        ...Sort.defaultSorters().map((sorter) => sorter.comparator),
+    ];
+    return matches.sort((a, b) => {
+        const scoreOrder = b.score - a.score;
+        if (scoreOrder !== 0 && !Number.isNaN(scoreOrder)) {
+            return scoreOrder;
+        }
+        for (const comparator of comparators) {
+            const result = comparator(a.task, b.task, searchInfo);
+            if (result !== 0) {
+                return result;
+            }
+        }
+        return 0;
+    });
 }

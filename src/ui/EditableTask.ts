@@ -1,5 +1,8 @@
 import { GlobalFilter } from '../Config/GlobalFilter';
+import { getSettings } from '../Config/Settings';
 import { parseTypedDateForSaving } from '../DateTime/DateTools';
+import type { DateInputOrder } from '../DateTime/DateInputOrder';
+import { TaskRegularExpressions } from '../Task/TaskRegularExpressions';
 import { PriorityTools } from '../lib/PriorityTools';
 import { replaceTaskWithTasks } from '../Obsidian/File';
 import type { Status } from '../Statuses/Status';
@@ -19,6 +22,8 @@ import { StatusType } from '../Statuses/StatusConfiguration';
 export class EditableTask {
     private readonly addGlobalFilterOnSave: boolean;
     private readonly originalBlocking: Task[];
+    public readonly dateReference: Date;
+    public readonly dateInputOrder: DateInputOrder;
 
     // NEW_TASK_FIELD_EDIT_REQUIRED
     description: string;
@@ -39,6 +44,8 @@ export class EditableTask {
     private constructor(editableTask: {
         addGlobalFilterOnSave: boolean;
         originalBlocking: Task[];
+        dateReference: Date;
+        dateInputOrder: DateInputOrder;
 
         // NEW_TASK_FIELD_EDIT_REQUIRED
         description: string;
@@ -58,6 +65,8 @@ export class EditableTask {
     }) {
         this.addGlobalFilterOnSave = editableTask.addGlobalFilterOnSave;
         this.originalBlocking = editableTask.originalBlocking;
+        this.dateReference = editableTask.dateReference;
+        this.dateInputOrder = editableTask.dateInputOrder;
 
         this.description = editableTask.description;
         this.status = editableTask.status;
@@ -113,10 +122,19 @@ export class EditableTask {
         }
 
         const originalBlocking = allTasks.filter((cacheTask) => cacheTask.dependsOn.includes(task.id));
+        const dateReference = new Date();
+        const settings = getSettings();
+        const { dateInputOrder } = settings;
+        const autoCreatedDate =
+            task.originalMarkdown.trim() === '' && settings.setCreatedDate
+                ? window.moment().format(TaskRegularExpressions.dateFormat)
+                : '';
 
         return new EditableTask({
             addGlobalFilterOnSave,
             originalBlocking,
+            dateReference,
+            dateInputOrder,
 
             // NEW_TASK_FIELD_EDIT_REQUIRED
             description,
@@ -124,7 +142,7 @@ export class EditableTask {
             priority,
             recurrenceRule: task.recurrence ? task.recurrence.toText() : '',
             onCompletion: task.onCompletion,
-            createdDate: task.created.formatAsDate(),
+            createdDate: task.created.formatAsDate() || autoCreatedDate,
             startDate: task.start.formatAsDate(),
             scheduledDate: task.scheduled.formatAsDate(),
             dueDate: task.due.formatAsDate(),
@@ -151,13 +169,43 @@ export class EditableTask {
             description = GlobalFilter.getInstance().prependTo(description);
         }
 
-        const startDate = parseTypedDateForSaving(this.startDate, this.forwardOnly);
-        const scheduledDate = parseTypedDateForSaving(this.scheduledDate, this.forwardOnly);
-        const dueDate = parseTypedDateForSaving(this.dueDate, this.forwardOnly);
+        const startDate = parseTypedDateForSaving(
+            this.startDate,
+            this.forwardOnly,
+            this.dateInputOrder,
+            this.dateReference,
+        );
+        const scheduledDate = parseTypedDateForSaving(
+            this.scheduledDate,
+            this.forwardOnly,
+            this.dateInputOrder,
+            this.dateReference,
+        );
+        const dueDate = parseTypedDateForSaving(
+            this.dueDate,
+            this.forwardOnly,
+            this.dateInputOrder,
+            this.dateReference,
+        );
 
-        const cancelledDate = parseTypedDateForSaving(this.cancelledDate, this.forwardOnly);
-        const createdDate = parseTypedDateForSaving(this.createdDate, this.forwardOnly);
-        const doneDate = parseTypedDateForSaving(this.doneDate, this.forwardOnly);
+        const cancelledDate = parseTypedDateForSaving(
+            this.cancelledDate,
+            this.forwardOnly,
+            this.dateInputOrder,
+            this.dateReference,
+        );
+        const createdDate = parseTypedDateForSaving(
+            this.createdDate,
+            this.forwardOnly,
+            this.dateInputOrder,
+            this.dateReference,
+        );
+        const doneDate = parseTypedDateForSaving(
+            this.doneDate,
+            this.forwardOnly,
+            this.dateInputOrder,
+            this.dateReference,
+        );
 
         let recurrence: Recurrence | null = null;
         if (this.recurrenceRule) {

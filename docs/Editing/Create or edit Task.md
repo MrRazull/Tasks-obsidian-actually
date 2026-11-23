@@ -8,8 +8,9 @@ aliases:
 
 ## Introduction
 
-![Create or Edit Modal](../images/modal.png)
-<br>The `Tasks: Create or edit` command helps you when adding or editing a task.
+The `Tasks: Create or edit task` command opens the task form. The description, scheduled date and due date are shown first.
+Open **Additional fields** for priority, recurrence, dependencies, status and the other dates.
+The summary shows how many of these fields have values.
 
 ## Opening the 'Create or edit Task' Modal
 
@@ -24,7 +25,7 @@ You can choose which task fields are displayed in the modal. This saves space, i
 
 To choose the displayed fields, click on the Gear, and turn off the unwanted fields.
 
-By default, all fields are displayed.
+All fields are enabled by default. The gear controls which fields are available in the main form and in **Additional fields**.
 
 > [!tip]
 > There is no warning when the task being edited has is a value for a field that you have hidden.
@@ -97,6 +98,8 @@ You can also add or edit
 [[Dates#Done date|done]] and
 [[Dates#Cancelled date|cancelled]] dates.
 
+Use **Today**, **Tomorrow**, or the calendar for the scheduled and due dates. The **Order in numeric dates** setting controls inputs such as `04/11/2027`. The form previews the parsed date before saving it in ISO format. Relative text such as `tomorrow` or `через 3 дня` is resolved from the date when the form opened.
+
 There is a lot of flexibility here. For example:
 
 - You can type in exact dates, such as `2022-11-28`.
@@ -121,6 +124,9 @@ Note that relative dates will be always interpreted as being in the future, beca
 The modal provides a date picker, for easy selection of dates for your tasks.
 
 It uses a native date-picker on each platform, so the exact appearance and behaviour will vary.
+
+For scheduled and due dates, **Today** and **Tomorrow** fill that field using the local calendar day.
+You can also type a date or open its calendar.
 
 ![Date-picker demonstration video](https://www.youtube.com/v/bOc6J2m6HSM)
 <span class="caption">Date-picker demonstration video</span>
@@ -204,7 +210,7 @@ This is what the above process looks like:
 
 #### Saving dependencies
 
-When you click Apply after editing dependencies:
+Saving after editing dependencies makes two updates.
 
 - `id` fields are added to any tasks that are now depended upon,
 - `dependsOn` fields are adjusted to add or remove dependencies.
@@ -240,14 +246,14 @@ When you change the Status Symbol for a Task, the [[Dates#Date-tracking settings
 
 When Tasks has automatically set a Created, Done or Cancelled date to today, you are free to edit the value.
 
-For example, perhaps you actually completed a task yesterday and forget to mark it as complete. Now you can complete it in the modal, and set the Done date to yesterday, before clicking Apply.
+For example, you can mark a task complete in the modal, set the Done date to yesterday and save.
 
 #### Rewriting history: completing recurring tasks in the modal
 
 > [!Tip]
 > When marking `when done` recurring tasks as Done in the Edit Task modal, the date of the *next* occurrence is now calculated from the value in the Done date field.
 
-The Done date value defaults to the current date, but can then be edited before clicking Apply.
+The Done date defaults to the current date. You can edit it before saving.
 
 This might be useful if you realise that you had forgotten to mark a recurring task as Done on the actual day that you completed it, and so you would like the new instance to be created based on the day you really completed the task, rather than today when you are marking it as done.
 
@@ -255,10 +261,7 @@ This might be useful if you realise that you had forgotten to mark a recurring t
 
 ## Finishing off
 
-To close the modal and save your edits, do one of:
-
-- click `Apply`,
-- press `Return` or `Enter`.
+Click **Create task** or **Save changes** to save. From the description, you can also press `Return` or `Enter`.
 
 To close the modal and cancel your edits, do one of:
 

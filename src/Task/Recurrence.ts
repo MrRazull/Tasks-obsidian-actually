@@ -77,6 +77,53 @@ export class Recurrence {
         return this.occurrence.next(nextReferenceDate);
     }
 
+    /**
+     * Returns the next occurrence strictly after the given calendar date.
+     *
+     * This is useful for pausing a series through a date: the current instance
+     * can be moved to the first real recurrence after the pause without
+     * manufacturing completed instances for the dates in between.
+     *
+     * The same rule and date-offset handling as {@link next} is used. For
+     * `when done` recurrences, the rule is re-anchored at the later of `after`
+     * and the current occurrence, matching the way completion-based recurrence
+     * advances from its actual checkpoint without moving an existing future
+     * instance backwards.
+     */
+    public nextAfterDate(after: Moment): Occurrence | null {
+        const afterDate = after.clone().startOf('day');
+        const currentReferenceDate = this.occurrence.referenceDate;
+        if (currentReferenceDate === null) return null;
+
+        const targetDate = this.baseOnToday
+            ? currentReferenceDate.isAfter(afterDate, 'day')
+                ? currentReferenceDate
+                : afterDate
+            : afterDate;
+        let anchor = (this.baseOnToday ? targetDate : currentReferenceDate).clone();
+
+        const ruleOptions = { ...this.rrule.origOptions };
+        if (this.baseOnToday) ruleOptions.dtstart = targetDate.clone().startOf('day').utc(true).toDate();
+
+        let nextReferenceDate = this.nextAfter(anchor.clone().endOf('day'), new RRule({ ...ruleOptions }));
+        let attempts = 0;
+        while (
+            nextReferenceDate.isValid() &&
+            nextReferenceDate.isSameOrBefore(targetDate, 'day') &&
+            attempts < 100000
+        ) {
+            anchor = nextReferenceDate;
+            nextReferenceDate = this.nextAfter(anchor.clone().endOf('day'), new RRule({ ...ruleOptions }));
+            attempts += 1;
+        }
+
+        if (!nextReferenceDate.isValid() || nextReferenceDate.isSameOrBefore(targetDate, 'day')) {
+            return null;
+        }
+
+        return this.occurrence.next(nextReferenceDate.toDate());
+    }
+
     public identicalTo(other: Recurrence) {
         if (this.baseOnToday !== other.baseOnToday) {
             return false;

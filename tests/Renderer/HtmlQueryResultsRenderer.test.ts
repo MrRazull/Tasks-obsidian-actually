@@ -147,6 +147,16 @@ limit 1
         await verifyRenderedHtml(allTasks, 'hide scheduled date\nhide priority');
     });
 
+    it('offers a same-line update action in query results', async () => {
+        const task = new TaskBuilder().description('Review the release').path('Release.md').build();
+        const { query, renderer } = makeHtmlRenderer('', createTestTasksFile('query.md'), [task]);
+        const container = await renderTasks(State.Warm, renderer, [task], query);
+        const updateButton = container.querySelector<HTMLAnchorElement>('.tasks-add-update');
+
+        expect(updateButton).not.toBeNull();
+        expect(updateButton?.title).toBe('Add update');
+    });
+
     const showTree = 'show tree\n';
     const hideTree = 'hide tree\n';
 

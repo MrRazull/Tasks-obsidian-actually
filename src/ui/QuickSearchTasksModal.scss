@@ -12,6 +12,16 @@
         inset-inline-end: var(--size-4-12);
         transform: translateY(-50%);
     }
+
+    .tasks-quick-search-status {
+        padding: var(--size-4-2) var(--size-4-4);
+        color: var(--text-warning);
+        font-size: var(--font-ui-smaller);
+    }
+
+    .tasks-quick-search-status.is-hidden {
+        display: none;
+    }
 }
 
 .tasks-quick-search-result {
@@ -42,6 +52,19 @@
         }
     }
 
+    .tasks-quick-search-result-scope-badge {
+        display: inline-block;
+        max-width: 100%;
+        margin-inline-start: var(--size-4-2);
+        padding: 0 var(--size-4-2);
+        border-radius: var(--radius-s);
+        background-color: var(--background-modifier-hover);
+        color: var(--text-muted);
+        font-size: var(--font-ui-smaller);
+        font-weight: var(--font-normal);
+        vertical-align: middle;
+    }
+
     .tasks-quick-search-result-location {
         overflow: hidden;
         margin-top: var(--size-2-1);
@@ -51,9 +74,19 @@
         white-space: nowrap;
     }
 
+    .tasks-quick-search-result-snippet {
+        grid-column: 2;
+        overflow: hidden;
+        margin-top: var(--size-2-1);
+        color: var(--text-faint);
+        font-size: var(--font-ui-smaller);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
     .tasks-quick-search-result-metadata {
         grid-column: 3;
-        grid-row: 1 / span 2;
+        grid-row: 1 / span 3;
         align-self: center;
         max-width: 16rem;
         overflow: hidden;
@@ -63,6 +96,22 @@
         text-overflow: ellipsis;
         white-space: nowrap;
     }
+
+    .tasks-quick-search-result-edit,
+    .tasks-quick-search-result-update {
+        grid-column: 3;
+        justify-self: end;
+        min-height: var(--input-height);
+        min-width: var(--input-height);
+    }
+
+    .tasks-quick-search-result-edit {
+        grid-row: 4;
+    }
+
+    .tasks-quick-search-result-update {
+        grid-row: 5;
+    }
 }
 
 @media (max-width: 799px) {
@@ -70,15 +119,33 @@
         grid-template-columns: auto minmax(0, 1fr);
 
         .tasks-quick-search-result-checkbox {
-            grid-row: 1 / span 3;
+            grid-row: 1 / span 6;
+        }
+
+        .tasks-quick-search-result-description,
+        .tasks-quick-search-result-location,
+        .tasks-quick-search-result-snippet {
+            grid-column: 2;
         }
 
         .tasks-quick-search-result-metadata {
             grid-column: 2;
-            grid-row: 3;
+            grid-row: 4;
             max-width: none;
             margin-top: var(--size-2-1);
             text-align: start;
+        }
+
+        .tasks-quick-search-result-edit {
+            grid-column: 2;
+            grid-row: 5;
+            justify-self: start;
+        }
+
+        .tasks-quick-search-result-update {
+            grid-column: 2;
+            grid-row: 6;
+            justify-self: start;
         }
     }
 }

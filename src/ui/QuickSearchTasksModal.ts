@@ -7,9 +7,14 @@ import { type App, Component, MarkdownRenderer, Notice, SuggestModal, setIcon } 
 import type { Task } from '../Task/Task';
 import { TASK_FORMATS, getSettings, updateSettings } from '../Config/Settings';
 import { TaskLayoutComponent } from '../Layout/TaskLayoutOptions';
-import { findTasksByDescription } from '../lib/QuickSearchTasks';
+import { QuickSearchTaskSearch } from '../lib/QuickSearchTasks';
 import { GlobalFilter } from '../Config/GlobalFilter';
 import { getTaskLineAndFile } from '../Obsidian/File';
+import { i18n } from '../i18n/i18n';
+import { TaskModal } from '../Obsidian/TaskModal';
+import { DateFallback } from '../DateTime/DateFallback';
+import { TaskLineChangesPreviewModal } from '../TaskTools/TaskLineChangesPreviewModal';
+import { TaskUpdateModal } from '../TaskTools/TaskUpdateModal';
 import { QuickSearchOptionsModal } from './QuickSearchOptionsModal';
 
 interface TaskSearchSuggestionText {
@@ -59,18 +64,13 @@ export async function openTaskAtSourceLocation(task: Task, app: App): Promise<vo
     }
 }
 
-async function saveFuzzyMatchingSetting(
-    fuzzyMatching: boolean,
-    onSaveSettings: () => Promise<void>,
-    onChange: () => void,
-): Promise<void> {
-    updateSettings({ quickSearch: { fuzzyMatching } });
-    onChange();
-    await onSaveSettings();
-}
-
 export class QuickSearchTasksModal extends SuggestModal<Task> {
     private readonly renderComponents: Component[] = [];
+    private readonly taskSearch = new QuickSearchTaskSearch();
+    private readonly outsideWorkingScope = new Set<Task>();
+    private pendingSettingsSave = Promise.resolve();
+    private statusEl: HTMLDivElement | undefined;
+    private pendingStatus = '';
 
     constructor(
         app: App,
@@ -78,12 +78,12 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
         private readonly onSaveSettings: () => Promise<void>,
     ) {
         super(app);
-        this.setPlaceholder('Search incomplete tasks');
-        this.emptyStateText = 'Type to search incomplete tasks.';
+        this.updateSearchPrompt(getSettings().quickSearch.includeCompleted);
+        this.emptyStateText = i18n.t('quickSearch.searchByDescription');
     }
 
     public onOpen(): void {
-        super.onOpen();
+        void super.onOpen();
         this.modalEl.addClass('tasks-quick-search-modal-container');
 
         const inputContainer = this.inputEl.parentElement ?? this.modalEl;
@@ -95,23 +95,51 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
                 'modal-option-button',
                 'tasks-quick-search-options-button',
             ],
-            attr: { 'aria-label': 'Quick search options' },
+            attr: { 'aria-label': i18n.t('quickSearch.optionsLabel') },
         });
         setIcon(optionsButton, 'settings');
         optionsButton.onclick = () => {
             new QuickSearchOptionsModal({
                 app: this.app,
-                fuzzyMatching: getSettings().quickSearch.fuzzyMatching,
-                onChange: async (fuzzyMatching) =>
-                    await saveFuzzyMatchingSetting(fuzzyMatching, this.onSaveSettings, () =>
-                        this.inputEl.dispatchEvent(new Event('input', { bubbles: true })),
-                    ),
+                settings: getSettings().quickSearch,
+                onChange: async (changes) => {
+                    const { quickSearch } = updateSettings({ quickSearch: changes });
+                    this.updateSearchPrompt(quickSearch.includeCompleted);
+                    this.inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+
+                    // Serialize saves so a slow write cannot overwrite a later change.
+                    const save = this.pendingSettingsSave.then(() => this.onSaveSettings());
+                    this.pendingSettingsSave = save.catch(() => undefined);
+                    await save;
+                },
             }).open();
         };
+
+        this.statusEl = this.modalEl.createDiv({ cls: 'tasks-quick-search-status' });
+        this.statusEl.setAttribute('role', 'status');
+        this.updateSearchStatus(this.pendingStatus);
+        this.updateSearchStatusFromCurrentQuery();
+    }
+
+    private updateSearchPrompt(includeCompleted: boolean): void {
+        this.setPlaceholder(
+            includeCompleted ? i18n.t('quickSearch.searchAll') : i18n.t('quickSearch.searchIncomplete'),
+        );
     }
 
     public getSuggestions(query: string): Task[] {
-        return findTasksByDescription(this.getTasks(), query);
+        // SuggestModal replaces its result rows for each input event. Release the MarkdownRenderer
+        // components owned by the previous rows before creating components for the next results.
+        this.unloadRenderComponents();
+        const result = this.taskSearch.search(this.getTasks(), query);
+        this.outsideWorkingScope.clear();
+        for (const taskResult of result.results) {
+            if (taskResult.outsideWorkingScope) {
+                this.outsideWorkingScope.add(taskResult.task);
+            }
+        }
+        this.updateSearchStatus(result.globalQueryError ? i18n.t('quickSearch.invalidGlobalQuery') : '');
+        return result.results.map((taskResult) => taskResult.task);
     }
 
     public renderSuggestion(task: Task, el: HTMLElement): void {
@@ -135,14 +163,48 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
             description.textContent = suggestion.description;
         });
 
+        if (this.outsideWorkingScope.has(task)) {
+            description.createSpan({
+                cls: 'tasks-quick-search-result-scope-badge',
+                text: i18n.t('quickSearch.outsideWorkingScope'),
+            });
+        }
+
         el.createDiv({
             cls: 'tasks-quick-search-result-location',
             text: `${suggestion.source} · ${suggestion.heading}`,
         });
 
         el.createDiv({
+            cls: 'tasks-quick-search-result-snippet',
+            text: task.originalMarkdown.trim(),
+        });
+
+        el.createDiv({
             cls: 'tasks-quick-search-result-metadata',
             text: taskSearchMetadataText(task).join(' '),
+        });
+
+        const editButton = el.createEl('button', {
+            cls: ['tasks-quick-search-result-edit', 'clickable-icon'],
+            attr: { type: 'button', 'aria-label': i18n.t('quickSearch.editTask') },
+        });
+        setIcon(editButton, 'pencil');
+        editButton.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            this.openTaskEditor(task);
+        });
+
+        const updateButton = el.createEl('button', {
+            cls: ['tasks-quick-search-result-update', 'clickable-icon'],
+            attr: { type: 'button', 'aria-label': i18n.t('quickSearch.appendUpdate') },
+        });
+        setIcon(updateButton, 'plus');
+        updateButton.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            new TaskUpdateModal({ app: this.app, task }).open();
         });
     }
 
@@ -151,8 +213,44 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
     }
 
     public onClose(): void {
+        this.unloadRenderComponents();
+        super.onClose();
+    }
+
+    private unloadRenderComponents(): void {
         this.renderComponents.forEach((component) => component.unload());
         this.renderComponents.length = 0;
-        super.onClose();
+    }
+
+    private updateSearchStatus(message: string): void {
+        this.pendingStatus = message;
+        if (!this.statusEl) {
+            return;
+        }
+        this.statusEl.setText(message);
+        this.statusEl.classList.toggle('is-hidden', message === '');
+    }
+
+    private updateSearchStatusFromCurrentQuery(): void {
+        const result = this.taskSearch.search(this.getTasks(), '');
+        this.updateSearchStatus(result.globalQueryError ? i18n.t('quickSearch.invalidGlobalQuery') : '');
+    }
+
+    private openTaskEditor(task: Task): void {
+        new TaskModal({
+            app: this.app,
+            task,
+            allTasks: this.getTasks(),
+            onSaveSettings: this.onSaveSettings,
+            onSubmit: (updatedTasks) => {
+                const tasksToSerialize = DateFallback.removeInferredStatusIfNeeded(task, updatedTasks);
+                const [first, ...following] = tasksToSerialize.map((updatedTask) => updatedTask.toFileLineString());
+                new TaskLineChangesPreviewModal({
+                    app: this.app,
+                    title: i18n.t('quickSearch.editTask'),
+                    changes: [{ task, line: first, followingLines: following }],
+                }).open();
+            },
+        }).open();
     }
 }

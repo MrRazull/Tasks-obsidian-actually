@@ -1,6 +1,9 @@
 <script lang="ts">
     import { doAutocomplete } from '../DateTime/DateAbbreviations';
-    import { parseTypedDateForDisplayUsingFutureDate } from '../DateTime/DateTools';
+    import { resolveTypedTaskDate } from '../DateTime/DateTools';
+    import type { DateInputOrder } from '../DateTime/DateInputOrder';
+    import { i18n } from '../i18n/i18n';
+    import { TaskRegularExpressions } from '../Task/TaskRegularExpressions';
     import { labelContentWithAccessKey } from './EditTaskHelpers';
 
     export let id: 'start' | 'scheduled' | 'due' | 'done' | 'created' | 'cancelled';
@@ -9,22 +12,33 @@
     export let isDateValid: boolean;
     export let forwardOnly: boolean;
     export let accesskey: string | null;
+    export let dateInputOrder: DateInputOrder = 'month-first';
+    export let dateReference: Date = new Date();
 
     // Use this for testing purposes only
     export let parsedDate: string = '';
 
     let pickedDate = '';
 
+    $: fieldLabel = ['due', 'scheduled', 'start'].includes(id)
+        ? i18n.t(`taskFields.${id}`)
+        : labelContentWithAccessKey(id, null);
+    $: showQuickDateActions = id === 'due' || id === 'scheduled';
+    $: dateMessageId = `date-editor-message-${id}`;
+
     $: {
         const autocompletedDate = doAutocomplete(date);
         if (autocompletedDate !== date) {
             date = autocompletedDate;
         }
-        parsedDate = parseTypedDateForDisplayUsingFutureDate(id, date, forwardOnly);
-        isDateValid = !parsedDate.includes('invalid');
-        if (isDateValid) {
-            pickedDate = parsedDate;
-        }
+        const result = resolveTypedTaskDate(id, date, forwardOnly, dateInputOrder, dateReference);
+        parsedDate = result.displayText;
+        isDateValid = result.isValid;
+        pickedDate = result.date?.format(TaskRegularExpressions.dateFormat) ?? '';
+    }
+
+    function setDateRelativeToToday(daysFromToday: number) {
+        date = window.moment().add(daysFromToday, 'days').format(TaskRegularExpressions.dateFormat);
     }
 
     function onDatePicked(e: Event) {
@@ -35,10 +49,10 @@
     }
 
     // 'weekend' abbreviation omitted due to lack of space.
-    const datePlaceholder = "Try 'Mon' or 'tm' then space";
+    const datePlaceholder = i18n.t('taskEditor.datePlaceholder');
 </script>
 
-<label for={id}>{@html labelContentWithAccessKey(id, accesskey)}</label>
+<label for={id}>{@html labelContentWithAccessKey(fieldLabel, accesskey)}</label>
 <!-- svelte-ignore a11y-accesskey -->
 <input
     bind:value={date}
@@ -47,6 +61,8 @@
     class:tasks-modal-error={!isDateValid}
     class="tasks-modal-date-input"
     placeholder={datePlaceholder}
+    aria-invalid={!isDateValid}
+    aria-describedby={!isDateValid ? dateMessageId : undefined}
     {accesskey}
 />
 
@@ -56,14 +72,47 @@
             class="tasks-modal-date-editor-picker"
             type="date"
             bind:value={pickedDate}
-            id="date-editor-picker"
+            id={`date-editor-picker-${id}`}
+            aria-label={i18n.t('taskEditor.calendarFor', { field: fieldLabel })}
             on:input={onDatePicked}
-            tabindex="-1"
         />
     </div>
 {:else}
-    <code class="tasks-modal-parsed-date">{dateSymbol} {@html parsedDate}</code>
+    <code id={dateMessageId} class="tasks-modal-parsed-date">{dateSymbol} {@html parsedDate}</code>
+{/if}
+
+{#if showQuickDateActions}
+    <div class="tasks-modal-date-quick-actions">
+        <button
+            class="tasks-modal-date-quick-action"
+            data-date-quick-action="today"
+            type="button"
+            aria-label={i18n.t('taskEditor.todayFor', { field: fieldLabel })}
+            on:click={() => setDateRelativeToToday(0)}
+        >
+            {i18n.t('taskEditor.today')}
+        </button>
+        <button
+            class="tasks-modal-date-quick-action"
+            data-date-quick-action="tomorrow"
+            type="button"
+            aria-label={i18n.t('taskEditor.tomorrowFor', { field: fieldLabel })}
+            on:click={() => setDateRelativeToToday(1)}
+        >
+            {i18n.t('taskEditor.tomorrow')}
+        </button>
+    </div>
 {/if}
 
 <style>
+    .tasks-modal-date-quick-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.25em;
+    }
+
+    .tasks-modal-date-quick-action {
+        font-size: var(--font-ui-small);
+        white-space: nowrap;
+    }
 </style>

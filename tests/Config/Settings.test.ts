@@ -133,12 +133,45 @@ describe('resetSettings behaviour', () => {
         expect(currentSettings.searchResults.taskCountLocation).toBe('bottom');
     });
 
-    it('should enable fuzzy Quick Search by default and retain a loaded value', () => {
-        expect(getSettings().quickSearch.fuzzyMatching).toBe(true);
+    it('should keep capture date settings when another partial setting is updated', () => {
+        const rule = { folder: 'Projects', tag: '#work', created: '', start: '', scheduled: 'tomorrow', due: 'none' };
+        updateSettings({
+            dateInputOrder: 'day-first',
+            taskDateRules: [rule],
+            diaryDateMode: 'write',
+            autoCreatedDateInEditor: true,
+            autoCreatedTimeInEditor: true,
+        });
+
+        updateSettings({ quickSearch: { wholeIndex: true } });
+
+        expect(getSettings().dateInputOrder).toBe('day-first');
+        expect(getSettings().taskDateRules).toEqual([rule]);
+        expect(getSettings().diaryDateMode).toBe('write');
+        expect(getSettings().autoCreatedDateInEditor).toBe(true);
+        expect(getSettings().autoCreatedTimeInEditor).toBe(true);
+    });
+
+    it('should leave editor-created dates disabled by default', () => {
+        expect(getSettings().dateInputOrder).toBe('month-first');
+        expect(getSettings().taskDateRules).toEqual([]);
+        expect(getSettings().diaryDateMode).toBe('infer');
+        expect(getSettings().autoCreatedDateInEditor).toBe(false);
+        expect(getSettings().autoCreatedTimeInEditor).toBe(false);
+    });
+
+    it('should extend older Quick Search settings and keep its options independent', () => {
+        expect(getSettings().quickSearch).toEqual({ fuzzyMatching: true, includeCompleted: false, wholeIndex: false });
 
         updateSettings({ quickSearch: { fuzzyMatching: false } });
 
-        expect(getSettings().quickSearch.fuzzyMatching).toBe(false);
+        expect(getSettings().quickSearch).toEqual({ fuzzyMatching: false, includeCompleted: false, wholeIndex: false });
+
+        updateSettings({ quickSearch: { includeCompleted: true } });
+        expect(getSettings().quickSearch).toEqual({ fuzzyMatching: false, includeCompleted: true, wholeIndex: false });
+
+        updateSettings({ quickSearch: { wholeIndex: true } });
+        expect(getSettings().quickSearch).toEqual({ fuzzyMatching: false, includeCompleted: true, wholeIndex: true });
     });
 
     it('should default postpone.dateField to due-scheduled-start and retain a loaded value', () => {
