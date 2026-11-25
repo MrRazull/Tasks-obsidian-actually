@@ -183,7 +183,6 @@ class TaskCaptureExtension implements PluginValue {
         this.discardStalePendingCreationTimes();
 
         if (changedLines.length > 0) {
-            const cursor = mapCursorThroughChanges(update.state.selection.main.head, changedLines);
             queueMicrotask(() => {
                 // The editor can receive another transaction before this microtask runs. Never
                 // apply a date derived from stale text or move a cursor the user has already moved.
@@ -199,10 +198,7 @@ class TaskCaptureExtension implements PluginValue {
                     for (const [lineNumber, marker] of creationTimeMarkersToApply) {
                         this.creationTimeMarkersByLine.set(lineNumber, marker);
                     }
-                    this.view.dispatch({
-                        changes: changedLines,
-                        selection: { anchor: cursor, head: cursor },
-                    });
+                    this.view.dispatch({ changes: changedLines });
                 } finally {
                     this.applyingAutomaticChanges = false;
                 }
@@ -483,20 +479,6 @@ function makeMinimalLineChanges(
             insert: after.slice(prefixLength, after.length - suffixLength),
         },
     ];
-}
-
-function mapCursorThroughChanges(cursor: number, changes: Array<{ from: number; to: number; insert: string }>): number {
-    let offset = 0;
-    for (const change of changes) {
-        if (cursor <= change.from) {
-            break;
-        }
-        if (cursor <= change.to) {
-            return change.from + offset + Math.min(cursor - change.from, change.insert.length);
-        }
-        offset += change.insert.length - (change.to - change.from);
-    }
-    return cursor + offset;
 }
 
 function parseTask(line: string, filePath: string): Task | null {

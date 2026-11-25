@@ -69,6 +69,33 @@ describe('task capture extension', () => {
         expect(editor.state.doc.toString()).toBe('- [ ] Release 🕒 09:08 ➕ 2026-11-23');
     });
 
+    it('preserves all cursor selections when adding automatic fields', async () => {
+        updateSettings({ autoCreatedDateInEditor: true });
+        const editor = createView('- [ ] \n- [ ] ');
+        const firstCursor = editor.state.doc.line(1).from + 6;
+        const secondCursor = editor.state.doc.line(2).from + 6;
+
+        editor.dispatch({
+            changes: [
+                { from: firstCursor, insert: 'First' },
+                { from: secondCursor, insert: 'Second' },
+            ],
+            selection: EditorSelection.create(
+                [EditorSelection.cursor(firstCursor + 5), EditorSelection.cursor(secondCursor + 5 + 6)],
+                0,
+            ),
+            annotations: Transaction.userEvent.of('input.type'),
+        });
+        await flushAutomaticChanges();
+
+        expect(editor.state.doc.toString()).toBe('- [ ] First \u2795 2026-11-23\n- [ ] Second \u2795 2026-11-23');
+        expect(editor.state.selection.ranges.map((range) => range.head)).toEqual([
+            editor.state.doc.line(1).text.indexOf(' \u2795'),
+            editor.state.doc.line(2).from + editor.state.doc.line(2).text.indexOf(' \u2795'),
+        ]);
+        expect(editor.state.selection.mainIndex).toBe(0);
+    });
+
     it('uses a per-note enable override when the global created date is off', async () => {
         updateSettings({ autoCreatedTimeInEditor: true });
         const editor = createView('- [ ] ', { 'tasks-created-date': 'enable' });
