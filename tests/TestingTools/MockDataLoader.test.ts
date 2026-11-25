@@ -18,9 +18,10 @@ describe('MockDataLoader', () => {
     it('should provide the path to the JSON file', () => {
         const path = MockDataLoader.path('code_block_in_task');
         const expectedSubPath = 'tests/Obsidian/__test_data__/code_block_in_task.json';
+        const normalizedPath = path.replace(/\\/g, '/');
 
-        expect(path).toContain(expectedSubPath);
-        expect(path.endsWith(expectedSubPath)).toBe(true);
+        expect(normalizedPath).toContain(expectedSubPath);
+        expect(normalizedPath.endsWith(expectedSubPath)).toBe(true);
     });
 
     it('should provide path to the Markdown file in the test vault', () => {

@@ -18,13 +18,30 @@ import {
 
 window.moment = moment;
 
+const englishNumberFormat = class extends Intl.NumberFormat {
+    constructor(locales?: Intl.LocalesArgument, options?: Intl.NumberFormatOptions) {
+        super(locales ?? 'en-US', options);
+    }
+};
+const englishIntl = new Proxy(Intl, {
+    get(target, property) {
+        return property === 'NumberFormat' ? englishNumberFormat : Reflect.get(target, property, target);
+    },
+});
+
+function stubEnglishNumberFormat(): void {
+    vi.stubGlobal('Intl', englishIntl);
+}
+
 beforeEach(() => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2025-12-01'));
+    stubEnglishNumberFormat();
 });
 
 afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     resetSettings();
     GlobalQuery.getInstance().reset();
 });
@@ -94,7 +111,7 @@ describe('QueryResultsRenderer - accessing results', () => {
 
 describe('QueryResultsRenderer - rendering queries', () => {
     beforeEach(() => {
-        vi.useFakeTimers();
+        vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date('2023-07-05'));
     });
 
