@@ -19,7 +19,7 @@ import {
 window.moment = moment;
 
 const englishNumberFormat = class extends Intl.NumberFormat {
-    constructor(locales?: Intl.LocalesArgument, options?: Intl.NumberFormatOptions) {
+    constructor(locales?: ConstructorParameters<typeof Intl.NumberFormat>[0], options?: Intl.NumberFormatOptions) {
         super(locales ?? 'en-US', options);
     }
 };
