@@ -10,7 +10,7 @@ _You can toggle the task status in any view or query and it will update the sour
 
 ## Доработки в этой версии
 
-Приватная сборка **8.6.1** основана на Tasks 8.6.0. [Установщик для Windows](https://github.com/MrRazull/Tasks-obsidian-actually/releases/download/windows-installer-8.6.1/Install-Tasks.exe)
+Приватная сборка **8.6.2** основана на Tasks 8.6.0. [Установщик для Windows](https://github.com/MrRazull/Tasks-obsidian-actually/releases/download/windows-installer-8.6.2/Install-Tasks.exe)
 
 При одновременном вводе в нескольких строках автодата и время сохраняют все курсоры. Дальнейший ввод продолжится в тех же строках.
 
@@ -48,7 +48,7 @@ The `Tasks: Create or edit` command helps you when editing a task.
 
 ### Установка этой сборки в Windows
 
-Запустите скачанный EXE. Если установщик найдёт одно хранилище, он сразу установит Tasks. Если вариантов несколько, выберите нужный. Путь можно вставить вручную. [Скачать Install-Tasks.exe](https://github.com/MrRazull/Tasks-obsidian-actually/releases/download/windows-installer-8.6.0-t21/Install-Tasks.exe)
+Запустите скачанный EXE. Если установщик найдёт одно хранилище, он сразу установит Tasks. Если вариантов несколько, выберите нужный. Путь можно вставить вручную. [Скачать Install-Tasks.exe](https://github.com/MrRazull/Tasks-obsidian-actually/releases/download/windows-installer-8.6.2/Install-Tasks.exe)
 
 При первой установке включите **Tasks** в **Настройки → Сторонние плагины**. После обновления перезапустите Obsidian. Настройки и состояние включения сохраняются, заменённые файлы копируются в %LOCALAPPDATA%\Obsidian Plugin Backups.
 

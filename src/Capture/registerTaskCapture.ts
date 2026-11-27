@@ -68,19 +68,66 @@ interface TaskCaptureSuggestion {
     context: EditorSuggestContext;
 }
 
+export interface CaptureTriggerRange {
+    /** Start of the text that the capture suggestion replaces. */
+    startCh: number;
+    /** The matched slash command. */
+    query: string;
+}
+
+/**
+ * Locate the task-capture slash command in the text before the cursor.
+ *
+ * Kanban uses '@' and '@@' as its own date/time triggers and deliberately keeps
+ * them in the line (applyDate starts its replacement after the trigger). When the
+ * user types `/task` right after such a trigger, the capture suggestion used to
+ * replace only the slash command, leaving an orphan '@' in the note
+ * ("@/task" -> "@- [ ] "). A single '@' or '@@' immediately before the command
+ * is therefore absorbed into the replacement range. Text without a preceding
+ * Kanban trigger keeps the previous range exactly.
+ * See QA 2026-11-26 S-1a and DECISIONS D112.
+ */
+export function findCaptureTriggerRange(beforeCursor: string): CaptureTriggerRange | null {
+    const trigger = ['/задача', '/task'].find((candidate) => beforeCursor.endsWith(candidate));
+    if (!trigger) {
+        return null;
+    }
+
+    const triggerStart = beforeCursor.length - trigger.length;
+    const beforeTrigger = beforeCursor.slice(0, triggerStart);
+
+    // Kanban recognises '@' only at the start of a line or after whitespace.
+    // Absorb only such a trigger; an at-sign inside a word stays untouched.
+    const isKanbanTriggerPosition = (text: string): boolean => text.length === 0 || /\s$/.test(text);
+    let absorbedTrigger = 0;
+    if (beforeTrigger.endsWith('@')) {
+        const beforeSingleAt = beforeTrigger.slice(0, -1);
+        if (isKanbanTriggerPosition(beforeSingleAt)) {
+            absorbedTrigger = 1;
+        }
+        if (beforeSingleAt.endsWith('@')) {
+            const beforeDoubleAt = beforeSingleAt.slice(0, -1);
+            if (isKanbanTriggerPosition(beforeDoubleAt)) {
+                absorbedTrigger = 2;
+            }
+        }
+    }
+
+    return { startCh: triggerStart - absorbedTrigger, query: trigger };
+}
+
 class TaskCaptureSlashSuggest extends EditorSuggest<TaskCaptureSuggestion> {
     onTrigger(cursor: EditorPosition, editor: Editor, _file: TFile): EditorSuggestTriggerInfo | null {
         const line = editor.getLine(cursor.line);
-        const beforeCursor = line.slice(0, cursor.ch);
-        const trigger = ['/задача', '/task'].find((candidate) => beforeCursor.endsWith(candidate));
-        if (!trigger) {
+        const range = findCaptureTriggerRange(line.slice(0, cursor.ch));
+        if (!range) {
             return null;
         }
 
         return {
-            start: { line: cursor.line, ch: cursor.ch - trigger.length },
+            start: { line: cursor.line, ch: range.startCh },
             end: { line: cursor.line, ch: cursor.ch },
-            query: trigger,
+            query: range.query,
         };
     }
 
