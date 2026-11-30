@@ -19,14 +19,16 @@ vi.mock('../../src/Obsidian/TaskModal', () => {
             onSubmit,
             onCancel,
             allTasks,
+            allowDependencyEdits,
         }: {
             app: App;
             task: Task;
             onSubmit: (updatedTasks: Task[]) => void;
             onCancel?: () => void;
             allTasks: Task[];
+            allowDependencyEdits?: boolean;
         }) {
-            return new TaskModal({ app, task, onSubmit, onCancel, allTasks });
+            return new TaskModal({ app, task, onSubmit, onCancel, allTasks, allowDependencyEdits });
         }),
     };
 });
@@ -76,5 +78,11 @@ describe('APIv1 - createTaskLineModal', () => {
         void createTaskLineModal(app, allTasks, noOpOnSaveSettings);
 
         expect(TaskModal.instance.allTasks).toEqual(allTasks);
+    });
+
+    it('keeps dependency edits enabled when creating a task line', () => {
+        createTaskLineModal(app, [], noOpOnSaveSettings);
+
+        expect(TaskModal.instance.allowDependencyEdits).toBe(true);
     });
 });

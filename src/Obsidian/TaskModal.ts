@@ -16,6 +16,7 @@ export interface TaskModalParams {
     onSubmit: (updatedTasks: Task[]) => void;
     onCancel?: () => void;
     allTasks: Task[];
+    allowDependencyEdits?: boolean;
 }
 
 export class TaskModal extends Modal {
@@ -23,18 +24,20 @@ export class TaskModal extends Modal {
     public readonly onSaveSettings: () => Promise<void>;
     public readonly onSubmit: (updatedTasks: Task[]) => void;
     public readonly allTasks: Task[];
+    public readonly allowDependencyEdits: boolean;
     private readonly onCancel?: () => void;
     private completed = false;
     private submitting = false;
     private _editTaskComponent: ReturnType<typeof mount> | undefined;
 
-    constructor({ app, task, onSaveSettings, onSubmit, onCancel, allTasks }: TaskModalParams) {
+    constructor({ app, task, onSaveSettings, onSubmit, onCancel, allTasks, allowDependencyEdits }: TaskModalParams) {
         super(app);
 
         this.task = task;
         this.allTasks = allTasks;
         this.onSaveSettings = onSaveSettings;
         this.onCancel = onCancel;
+        this.allowDependencyEdits = allowDependencyEdits ?? true;
         this.onSubmit = (updatedTasks: Task[]) => {
             if (this.completed) {
                 return;
@@ -83,6 +86,7 @@ export class TaskModal extends Modal {
                 statusOptions: statusOptions,
                 onSubmit: this.onSubmit,
                 allTasks: this.allTasks,
+                allowDependencyEdits: this.allowDependencyEdits,
                 submitLabel: isEdit ? i18n.t('taskEditor.save') : i18n.t('taskEditor.create'),
                 onSubmittingChange: (submitting: boolean) => {
                     this.submitting = submitting;

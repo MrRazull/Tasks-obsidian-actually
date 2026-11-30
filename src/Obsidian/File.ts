@@ -165,15 +165,28 @@ Recommendations:
     };
 
     try {
-        const [taskLineNumber, file, fileLines] = await getTaskAndFileLines(originalTask, vault);
-        // Finally, we can insert 1 or more lines over the original task line:
-        const updatedFileLines = [
-            ...fileLines.slice(0, taskLineNumber),
-            ...newTasks.map((task: ListItem) => task.toFileLineString()),
-            ...fileLines.slice(taskLineNumber + 1), // Only supports single-line tasks.
-        ];
+        const [file, listItemsCache] = getFileAndListItemsCache(originalTask, vault);
+        await vault.process(file, (fileContent) => {
+            const fileLines = splitMarkdownLines(fileContent);
+            const taskLineNumber = findTaskLineNumber(
+                originalTask,
+                fileLines.map(({ text }) => text),
+                listItemsCache,
+            );
+            const originalLine = fileLines[taskLineNumber];
+            const lineEnding = originalLine.ending || getPreferredLineEnding(fileLines);
+            const replacementLines = newTasks.map((task: ListItem, index: number) => ({
+                text: task.toFileLineString(),
+                ending: index < newTasks.length - 1 ? lineEnding : originalLine.ending,
+            }));
+            const updatedFileLines = [
+                ...fileLines.slice(0, taskLineNumber),
+                ...replacementLines,
+                ...fileLines.slice(taskLineNumber + 1), // Only supports single-line tasks.
+            ];
 
-        await vault.modify(file, updatedFileLines.join('\n'));
+            return updatedFileLines.map(({ text, ending }) => `${text}${ending}`).join('');
+        });
     } catch (e) {
         if (e instanceof WarningWorthRetrying) {
             if (e.message) warnAndNotice(e.message);
@@ -195,6 +208,14 @@ Recommendations:
  * or an Error exception in case of an unrecoverable error.
  */
 async function getTaskAndFileLines(task: ListItem, vault: Vault): Promise<[number, TFile, string[]]> {
+    const [file, listItemsCache] = getFileAndListItemsCache(task, vault);
+    const fileContent = await vault.read(file);
+    const fileLines = splitMarkdownLines(fileContent).map(({ text }) => text);
+    const taskLineNumber = findTaskLineNumber(task, fileLines, listItemsCache);
+    return [taskLineNumber, file, fileLines];
+}
+
+function getFileAndListItemsCache(task: ListItem, vault: Vault): [TFile, ListItemCache[]] {
     if (metadataCache === undefined) throw new WarningWorthRetrying();
     // Validate our inputs.
     // For permanent failures, return nothing.
@@ -218,11 +239,15 @@ async function getTaskAndFileLines(task: ListItem, vault: Vault): Promise<[numbe
         throw new WarningWorthRetrying(`Tasks: No list items found in file cache of ${file.path}. Retrying ...`);
     }
 
-    // We can now try and find which line in the file currently contains originalTask,
-    // so that we know which line to update.
-    const fileContent = await vault.read(file); // TODO: replace with vault.process.
-    const fileLines = fileContent.split('\n');
-    const taskLineNumber = findLineNumberOfTaskToToggle(task, fileLines, listItemsCache, debugLog);
+    return [file, listItemsCache];
+}
+
+function findTaskLineNumber(task: ListItem, fileLines: string[], listItemsCache: ListItemCache[]): number {
+    const taskForLineMatching = {
+        originalMarkdown: task.originalMarkdown.replace(/\r$/, ''),
+        taskLocation: task.taskLocation,
+    } as Task;
+    const taskLineNumber = findLineNumberOfTaskToToggle(taskForLineMatching, fileLines, listItemsCache, debugLog);
 
     if (taskLineNumber === undefined) {
         const logDataForMocking = false;
@@ -235,7 +260,32 @@ async function getTaskAndFileLines(task: ListItem, vault: Vault): Promise<[numbe
         }
         throw new RetryWithoutWarning();
     }
-    return [taskLineNumber, file, fileLines];
+    return taskLineNumber;
+}
+
+interface MarkdownLine {
+    text: string;
+    ending: string;
+}
+
+function splitMarkdownLines(content: string): MarkdownLine[] {
+    const lines: MarkdownLine[] = [];
+    const lineEnding = /\r\n|\n|\r/g;
+    let start = 0;
+    let match: RegExpExecArray | null;
+
+    while ((match = lineEnding.exec(content)) !== null) {
+        lines.push({ text: content.slice(start, match.index), ending: match[0] });
+        start = lineEnding.lastIndex;
+    }
+
+    // Keep the final unterminated line, and the empty line after a trailing newline.
+    lines.push({ text: content.slice(start), ending: '' });
+    return lines;
+}
+
+function getPreferredLineEnding(lines: MarkdownLine[]): string {
+    return lines.find(({ ending }) => ending !== '')?.ending ?? '\n';
 }
 
 // A simpler version of the method above, which doesn't return the lines of the file, and handles exceptions

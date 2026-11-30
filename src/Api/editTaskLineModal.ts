@@ -21,6 +21,7 @@ export function editTaskLineModal(
     taskLine: string,
     allTasks: Task[],
     onSaveSettings: () => Promise<void>,
+    options: { allowDependencyEdits?: boolean } = {},
 ): Promise<string> {
     let resolvePromise: (input: string) => void;
     const waitForClose = new Promise<string>((resolve, _) => {
@@ -44,6 +45,7 @@ export function editTaskLineModal(
         onSubmit,
         onCancel,
         allTasks,
+        allowDependencyEdits: options.allowDependencyEdits ?? false,
     });
 
     taskModal.open();

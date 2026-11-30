@@ -22,6 +22,7 @@
     export let onSubmit: (updatedTasks: Task[]) => void | Promise<void>;
     export let statusOptions: Status[];
     export let allTasks: Task[];
+    export let allowDependencyEdits: boolean = true;
     export let submitLabel: string = 'Apply';
     export let onSubmittingChange: (isSubmitting: boolean) => void = () => {};
 
@@ -37,7 +38,7 @@
 
     let descriptionInput: HTMLTextAreaElement;
 
-    let editableTask = EditableTask.fromTask(task, allTasks);
+    let editableTask = EditableTask.fromTask(task, allTasks, allowDependencyEdits);
 
     let isDescriptionValid: boolean = true;
 
@@ -62,8 +63,8 @@
             shown.priority && current.priority !== 'none',
             shown.recurrence && current.recurrenceRule.trim() !== '',
             shown.start && current.startDate.trim() !== '',
-            shown.before_this && current.blockedBy.length > 0,
-            shown.after_this && current.blocking.length > 0,
+            allowDependencyEdits && shown.before_this && current.blockedBy.length > 0,
+            allowDependencyEdits && shown.after_this && current.blocking.length > 0,
             shown.status && current.status.type !== StatusType.TODO,
             shown.created && current.createdDate.trim() !== '',
             shown.done && current.doneDate.trim() !== '',
@@ -88,8 +89,7 @@
         isShownInEditModal.priority ||
         isShownInEditModal.recurrence ||
         isShownInEditModal.start ||
-        isShownInEditModal.before_this ||
-        isShownInEditModal.after_this ||
+        (allowDependencyEdits && (isShownInEditModal.before_this || isShownInEditModal.after_this)) ||
         isShownInEditModal.status ||
         isShownInEditModal.created ||
         isShownInEditModal.done ||
@@ -343,7 +343,7 @@ Availability of access keys:
                     </div>
                 {/if}
 
-                {#if isShownInEditModal.before_this || isShownInEditModal.after_this}
+                {#if allowDependencyEdits && (isShownInEditModal.before_this || isShownInEditModal.after_this)}
                     <section class="tasks-modal-dependencies-section">
                         {#if allTasks.length > 0 && mountComplete}
                             {#if isShownInEditModal.before_this}

@@ -21,6 +21,7 @@ import { StatusType } from '../Statuses/StatusConfiguration';
  */
 export class EditableTask {
     private readonly addGlobalFilterOnSave: boolean;
+    private readonly allowDependencyEdits: boolean;
     private readonly originalBlocking: Task[];
     public readonly dateReference: Date;
     public readonly dateInputOrder: DateInputOrder;
@@ -43,6 +44,7 @@ export class EditableTask {
 
     private constructor(editableTask: {
         addGlobalFilterOnSave: boolean;
+        allowDependencyEdits: boolean;
         originalBlocking: Task[];
         dateReference: Date;
         dateInputOrder: DateInputOrder;
@@ -64,6 +66,7 @@ export class EditableTask {
         blocking: Task[];
     }) {
         this.addGlobalFilterOnSave = editableTask.addGlobalFilterOnSave;
+        this.allowDependencyEdits = editableTask.allowDependencyEdits;
         this.originalBlocking = editableTask.originalBlocking;
         this.dateReference = editableTask.dateReference;
         this.dateInputOrder = editableTask.dateInputOrder;
@@ -90,7 +93,7 @@ export class EditableTask {
      * @param task
      * @param allTasks
      */
-    public static fromTask(task: Task, allTasks: Task[]): EditableTask {
+    public static fromTask(task: Task, allTasks: Task[], allowDependencyEdits = true): EditableTask {
         const description = GlobalFilter.getInstance().removeAsWordFrom(task.description);
         // If we're displaying to the user the description without the global filter (i.e. it was removed in the method
         // above), or if the description did not include a global filter in the first place, we'll add the global filter
@@ -132,6 +135,7 @@ export class EditableTask {
 
         return new EditableTask({
             addGlobalFilterOnSave,
+            allowDependencyEdits,
             originalBlocking,
             dateReference,
             dateInputOrder,
@@ -219,16 +223,21 @@ export class EditableTask {
 
         const blockedByWithIds = [];
 
-        for (const depTask of this.blockedBy) {
-            const newDep = await serialiseTaskId(depTask, allTasks);
-            blockedByWithIds.push(newDep);
+        if (this.allowDependencyEdits) {
+            for (const depTask of this.blockedBy) {
+                const newDep = await serialiseTaskId(depTask, allTasks);
+                blockedByWithIds.push(newDep);
+            }
         }
 
         let id = task.id;
         let removedBlocking: Task[] = [];
         let addedBlocking: Task[] = [];
 
-        if (this.blocking.toString() !== this.originalBlocking.toString() || this.blocking.length !== 0) {
+        if (
+            this.allowDependencyEdits &&
+            (this.blocking.toString() !== this.originalBlocking.toString() || this.blocking.length !== 0)
+        ) {
             if (task.id === '') {
                 id = generateUniqueId(allTasks.filter((task) => task.id !== '').map((task) => task.id));
             }
@@ -253,18 +262,20 @@ export class EditableTask {
             doneDate,
             createdDate,
             cancelledDate,
-            dependsOn: blockedByWithIds.map((task) => task.id),
+            dependsOn: this.allowDependencyEdits ? blockedByWithIds.map((task) => task.id) : task.dependsOn,
             id,
         });
 
-        for (const blocking of removedBlocking) {
-            const newParent = removeDependency(blocking, updatedTask);
-            await replaceTaskWithTasks({ originalTask: blocking, newTasks: newParent });
-        }
+        if (this.allowDependencyEdits) {
+            for (const blocking of removedBlocking) {
+                const newParent = removeDependency(blocking, updatedTask);
+                await replaceTaskWithTasks({ originalTask: blocking, newTasks: newParent });
+            }
 
-        for (const blocking of addedBlocking) {
-            const newParent = addDependencyToParent(blocking, updatedTask);
-            await replaceTaskWithTasks({ originalTask: blocking, newTasks: newParent });
+            for (const blocking of addedBlocking) {
+                const newParent = addDependencyToParent(blocking, updatedTask);
+                await replaceTaskWithTasks({ originalTask: blocking, newTasks: newParent });
+            }
         }
 
         // Then apply the new status to the updated task, in case a new recurrence

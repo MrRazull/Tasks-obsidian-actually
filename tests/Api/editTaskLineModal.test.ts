@@ -14,8 +14,8 @@ const createNewTask = (line = ''): Task => {
 
 vi.mock('../../src/Obsidian/TaskModal', () => {
     return {
-        TaskModal: vi.fn(function ({ app, task, onSubmit, onCancel, allTasks }: TaskModalParams) {
-            return new TaskModal({ app, task, onSubmit, onCancel, allTasks });
+        TaskModal: vi.fn(function ({ app, task, onSubmit, onCancel, allTasks, allowDependencyEdits }: TaskModalParams) {
+            return new TaskModal({ app, task, onSubmit, onCancel, allTasks, allowDependencyEdits });
         }),
     };
 });
@@ -59,5 +59,11 @@ describe('APIv1 - editTaskLineModal', () => {
         editTaskLineModal(app, taskLine, allTasks, noOpOnSaveSettings);
 
         expect(TaskModal.instance.allTasks).toEqual(allTasks);
+    });
+
+    it('disables dependency edits for a task-line API edit', () => {
+        editTaskLineModal(app, '- [ ] Task Name', [], noOpOnSaveSettings);
+
+        expect(TaskModal.instance.allowDependencyEdits).toBe(false);
     });
 });

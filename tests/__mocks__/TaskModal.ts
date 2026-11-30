@@ -10,6 +10,7 @@ export class TaskModal {
     public readonly task: Task;
     public readonly onSubmit: (updateTasks: Task[]) => void;
     public readonly allTasks: Task[];
+    public readonly allowDependencyEdits: boolean | undefined;
 
     public readonly open: () => void;
 
@@ -19,12 +20,14 @@ export class TaskModal {
         onSubmit,
         onCancel,
         allTasks,
+        allowDependencyEdits,
     }: {
         app: App;
         task: Task;
         onSubmit: (updatedTasks: Task[]) => void;
         onCancel?: () => void;
         allTasks?: Task[];
+        allowDependencyEdits?: boolean;
     }) {
         this.app = app;
         this.task = task;
@@ -37,6 +40,7 @@ export class TaskModal {
         };
         this.open = vi.fn();
         this.allTasks = allTasks || [];
+        this.allowDependencyEdits = allowDependencyEdits;
 
         TaskModal.instance = this;
     }

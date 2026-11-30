@@ -16,5 +16,5 @@ export const createTaskLineModal = (
     allTasks: Task[],
     onSaveSettings: () => Promise<void>,
 ): Promise<string> => {
-    return editTaskLineModal(app, '', allTasks, onSaveSettings);
+    return editTaskLineModal(app, '', allTasks, onSaveSettings, { allowDependencyEdits: true });
 };

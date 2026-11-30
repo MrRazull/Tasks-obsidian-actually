@@ -3,8 +3,13 @@ import type { Task } from 'Task/Task';
 import { GlobalFilter } from '../../src/Config/GlobalFilter';
 import { Status } from '../../src/Statuses/Status';
 import { OnCompletion } from '../../src/Task/OnCompletion';
+import { replaceTaskWithTasks } from '../../src/Obsidian/File';
 import { EditableTask } from '../../src/ui/EditableTask';
 import { TaskBuilder } from '../TestingTools/TaskBuilder';
+
+vi.mock('../../src/Obsidian/File', () => ({
+    replaceTaskWithTasks: vi.fn(),
+}));
 
 window.moment = moment;
 
@@ -28,6 +33,7 @@ function testEditableTaskDescriptionAndGlobalFilterOnSave({
 describe('EditableTask tests', () => {
     beforeEach(() => {
         GlobalFilter.getInstance().reset();
+        vi.clearAllMocks();
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2024-05-01'));
     });
@@ -44,6 +50,7 @@ describe('EditableTask tests', () => {
         expect(editableTask).toMatchInlineSnapshot(`
             EditableTask {
               "addGlobalFilterOnSave": false,
+              "allowDependencyEdits": true,
               "blockedBy": [],
               "blocking": [],
               "cancelledDate": "2023-07-06",
@@ -86,6 +93,35 @@ describe('EditableTask tests', () => {
 
         expect(editableTask.blocking).toEqual([blockedTask]);
         expect(editableTask.blockedBy).toEqual([blockingTask]);
+    });
+
+    it('does not change dependency IDs or write other tasks in a line-only form', async () => {
+        const taskToEdit = new TaskBuilder().description('Task').dependsOn(['missing-id', 'existing-id']).build();
+        const externalTask = new TaskBuilder().description('External task').id('existing-id').build();
+        const allTasks = [taskToEdit, externalTask];
+        const editableTask = EditableTask.fromTask(taskToEdit, allTasks, false);
+
+        // Exercise the model guard even if a hidden control or caller mutates the fields.
+        editableTask.blockedBy = [];
+        editableTask.blocking = [externalTask];
+        const updatedTasks = await editableTask.applyEdits(taskToEdit, allTasks);
+
+        expect(updatedTasks[0].id).toBe('');
+        expect(updatedTasks[0].dependsOn).toEqual(['missing-id', 'existing-id']);
+        expect(replaceTaskWithTasks).not.toHaveBeenCalled();
+    });
+
+    it('keeps dependency editing enabled for the internal form by default', async () => {
+        const taskToEdit = new TaskBuilder().description('Task').id('task-id').build();
+        const externalTask = new TaskBuilder().description('External task').id('external-id').build();
+        const allTasks = [taskToEdit, externalTask];
+        const editableTask = EditableTask.fromTask(taskToEdit, allTasks);
+        editableTask.blocking = [externalTask];
+
+        await editableTask.applyEdits(taskToEdit, allTasks);
+
+        expect(replaceTaskWithTasks).toHaveBeenCalledTimes(1);
+        expect(replaceTaskWithTasks).toHaveBeenCalledWith(expect.objectContaining({ originalTask: externalTask }));
     });
 
     it('should remember to add global filter when it is absent in task description', () => {
