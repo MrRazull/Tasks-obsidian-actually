@@ -122,6 +122,14 @@ describe('Rendering matching tasks', () => {
         expect(getLocationTextContent(element)).toEqual('Release.md · Preparation');
         expect(getMetadata(element)).not.toBeNull();
         expect(element.querySelector('.tasks-quick-search-result-snippet')).toBeNull();
+        const actionButtons = element.querySelectorAll<HTMLButtonElement>('.tasks-quick-search-result-actions button');
+        expect(actionButtons).toHaveLength(2);
+        expect(actionButtons[0].classList).toContain('tasks-quick-search-result-edit');
+        expect(actionButtons[0].getAttribute('aria-label')).toBe(i18n.t('quickSearch.editTask'));
+        expect(actionButtons[0].getAttribute('test-icon')).toBe('pencil');
+        expect(actionButtons[1].classList).toContain('tasks-quick-search-result-update');
+        expect(actionButtons[1].getAttribute('aria-label')).toBe(i18n.t('quickSearch.appendUpdate'));
+        expect(actionButtons[1].getAttribute('test-icon')).toBe('message-square-plus');
     });
 
     it('should include the folder path when notes have the same name', () => {
@@ -153,6 +161,30 @@ describe('Rendering matching tasks', () => {
 
         expect(modal.getSuggestions('missing')).toEqual([]);
         expect(modal.emptyStateText).toBe(i18n.t('quickSearch.noResults'));
+    });
+
+    it('should keep the options button separate from the search input clear control', () => {
+        const modal = new QuickSearchTasksModal({} as any, () => [], vi.fn());
+        const inputContainer = document.createElement('div');
+        const input = document.createElement('input');
+        input.className = 'prompt-input';
+        inputContainer.appendChild(input);
+        const clearButton = inputContainer.createDiv({ cls: 'search-input-clear-button' });
+        modal.inputEl = input;
+        Object.defineProperty(modal.modalEl, 'addClass', {
+            value: (className: string) => modal.modalEl.classList.add(className),
+        });
+
+        modal.onOpen();
+
+        const optionsButton = inputContainer.querySelector<HTMLButtonElement>('.tasks-quick-search-options-button');
+        expect(optionsButton).not.toBeNull();
+        expect(optionsButton).not.toBe(clearButton);
+        expect(optionsButton?.type).toBe('button');
+        expect(optionsButton?.getAttribute('aria-label')).toBe(i18n.t('quickSearch.optionsLabel'));
+        expect(optionsButton?.getAttribute('test-icon')).toBe('settings');
+        expect(optionsButton?.getAttribute('test-tooltip')).toBe(i18n.t('quickSearch.optionsLabel'));
+        expect(clearButton.parentElement).toBe(optionsButton?.parentElement);
     });
 
     it('unloads rendered row components before rendering the next input results', () => {

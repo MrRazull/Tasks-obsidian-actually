@@ -3,7 +3,7 @@
  * See also `src/Commands/QuickSearchTasks.ts`.
  */
 
-import { type App, Component, MarkdownRenderer, Notice, SuggestModal, setIcon } from 'obsidian';
+import { type App, Component, MarkdownRenderer, Notice, SuggestModal, setIcon, setTooltip } from 'obsidian';
 import type { Task } from '../Task/Task';
 import { TASK_FORMATS, getSettings, updateSettings } from '../Config/Settings';
 import { TaskLayoutComponent } from '../Layout/TaskLayoutOptions';
@@ -100,9 +100,11 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
                 'modal-option-button',
                 'tasks-quick-search-options-button',
             ],
-            attr: { 'aria-label': i18n.t('quickSearch.optionsLabel') },
         });
+        optionsButton.type = 'button';
+        optionsButton.setAttribute('aria-label', i18n.t('quickSearch.optionsLabel'));
         setIcon(optionsButton, 'settings');
+        setTooltip(optionsButton, i18n.t('quickSearch.optionsLabel'));
         optionsButton.onclick = () => {
             new QuickSearchOptionsModal({
                 app: this.app,
@@ -192,10 +194,12 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
             text: taskSearchMetadataText(task).join(' '),
         });
 
-        const editButton = el.createEl('button', {
+        const actionButtons = el.createDiv({ cls: 'tasks-quick-search-result-actions' });
+        const editButton = actionButtons.createEl('button', {
             cls: ['tasks-quick-search-result-edit', 'clickable-icon'],
-            attr: { type: 'button', 'aria-label': i18n.t('quickSearch.editTask') },
         });
+        editButton.type = 'button';
+        editButton.setAttribute('aria-label', i18n.t('quickSearch.editTask'));
         setIcon(editButton, 'pencil');
         editButton.addEventListener('click', (event) => {
             event.preventDefault();
@@ -203,11 +207,12 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
             this.openTaskEditor(task);
         });
 
-        const updateButton = el.createEl('button', {
+        const updateButton = actionButtons.createEl('button', {
             cls: ['tasks-quick-search-result-update', 'clickable-icon'],
-            attr: { type: 'button', 'aria-label': i18n.t('quickSearch.appendUpdate') },
         });
-        setIcon(updateButton, 'plus');
+        updateButton.type = 'button';
+        updateButton.setAttribute('aria-label', i18n.t('quickSearch.appendUpdate'));
+        setIcon(updateButton, 'message-square-plus');
         updateButton.addEventListener('click', (event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -257,7 +262,7 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
         if (!this.statusEl) {
             return;
         }
-        this.statusEl.setText(message);
+        this.statusEl.textContent = message;
         this.statusEl.classList.toggle('is-hidden', message === '');
     }
 

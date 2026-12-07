@@ -1,13 +1,12 @@
 .tasks-quick-search-modal-container {
     .prompt-input {
-        // The sum covers the button's inset and width, so search text does not
-        // extend underneath the absolutely positioned button.
+        // Keep text clear of both the options button and SuggestModal's clear button.
         padding-inline-end: calc(var(--size-4-16) + var(--size-4-4));
     }
 
-    .tasks-quick-search-options-button {
-        // Vertically centre the button on the search field and position it
-        // using a logical inset so the layout also works right-to-left.
+    button.modal-close-button.mod-raised.tasks-quick-search-options-button {
+        // Keep the options control beside the built-in clear button. The extra
+        // selector weight overrides Obsidian's close-button inset rule.
         top: 50%;
         inset-inline-end: var(--size-4-12);
         transform: translateY(-50%);
@@ -26,7 +25,7 @@
 
 .tasks-quick-search-result {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-columns: auto minmax(0, 1fr) auto;
     column-gap: var(--size-2-2);
     min-width: 0;
 
@@ -76,7 +75,7 @@
 
     .tasks-quick-search-result-metadata {
         grid-column: 3;
-        grid-row: 1 / span 3;
+        grid-row: 1;
         align-self: center;
         max-width: 16rem;
         overflow: hidden;
@@ -85,22 +84,25 @@
         text-align: end;
         text-overflow: ellipsis;
         white-space: nowrap;
+
+        &:empty {
+            display: none;
+        }
+    }
+
+    .tasks-quick-search-result-actions {
+        grid-column: 3;
+        grid-row: 2;
+        display: flex;
+        align-items: center;
+        gap: var(--size-4-1);
+        justify-self: end;
     }
 
     .tasks-quick-search-result-edit,
     .tasks-quick-search-result-update {
-        grid-column: 3;
-        justify-self: end;
         min-height: var(--input-height);
         min-width: var(--input-height);
-    }
-
-    .tasks-quick-search-result-edit {
-        grid-row: 4;
-    }
-
-    .tasks-quick-search-result-update {
-        grid-row: 5;
     }
 }
 
@@ -109,7 +111,7 @@
         grid-template-columns: auto minmax(0, 1fr);
 
         .tasks-quick-search-result-checkbox {
-            grid-row: 1 / span 6;
+            grid-row: 1 / span 5;
         }
 
         .tasks-quick-search-result-description,
@@ -119,22 +121,17 @@
 
         .tasks-quick-search-result-metadata {
             grid-column: 2;
-            grid-row: 4;
+            grid-row: auto;
             max-width: none;
             margin-top: var(--size-2-1);
             text-align: start;
         }
 
-        .tasks-quick-search-result-edit {
+        .tasks-quick-search-result-actions {
             grid-column: 2;
-            grid-row: 5;
+            grid-row: auto;
             justify-self: start;
-        }
-
-        .tasks-quick-search-result-update {
-            grid-column: 2;
-            grid-row: 6;
-            justify-self: start;
+            margin-top: var(--size-2-1);
         }
     }
 }

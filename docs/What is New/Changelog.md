@@ -16,6 +16,7 @@ _In recent [Tasks releases](https://github.com/obsidian-tasks-group/obsidian-tas
   - The results toolbar reports matches within the displayed list and copies the current filter immediately.
   - Task results have larger row controls and named links to source notes.
   - Quick Search distinguishes an empty search from zero matches and shows folders for notes with the same name.
+  - Quick Search keeps its clear and options controls apart and places task actions side by side.
   - The task editor explains the English recurrence syntax and displays validation beside the field.
   - The Add update dialog shows a before-and-after preview and confirms when an update is saved or undone.
 - 8.6.0:
