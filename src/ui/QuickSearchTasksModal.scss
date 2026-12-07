@@ -74,16 +74,6 @@
         white-space: nowrap;
     }
 
-    .tasks-quick-search-result-snippet {
-        grid-column: 2;
-        overflow: hidden;
-        margin-top: var(--size-2-1);
-        color: var(--text-faint);
-        font-size: var(--font-ui-smaller);
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
     .tasks-quick-search-result-metadata {
         grid-column: 3;
         grid-row: 1 / span 3;
@@ -123,8 +113,7 @@
         }
 
         .tasks-quick-search-result-description,
-        .tasks-quick-search-result-location,
-        .tasks-quick-search-result-snippet {
+        .tasks-quick-search-result-location {
             grid-column: 2;
         }
 

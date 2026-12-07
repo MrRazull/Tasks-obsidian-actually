@@ -5,9 +5,25 @@
 <div>
   <div class="plugin-tasks-toolbar">
     <label test-icon="lucide-filter">
-      <input placeholder="Filter by description..." test-tooltip="Filter results" />
+      <input
+        type="text"
+        placeholder="Filter by description…"
+        aria-label="Filter results"
+        test-tooltip="Filter results" />
     </label>
-    <button test-icon="lucide-copy" test-tooltip="Copy results"></button>
+    <button
+      class="plugin-tasks-toolbar-clear-filter"
+      type="button"
+      test-icon="lucide-x"
+      aria-label="Clear filter"
+      test-tooltip="Clear filter"
+      hidden=""></button>
+    <span class="plugin-tasks-toolbar-filter-status" aria-live="polite" role="status"></span>
+    <button
+      class="plugin-tasks-toolbar-copy-results"
+      test-icon="lucide-copy"
+      test-tooltip="Copy results"
+      aria-label="Copy results"></button>
   </div>
   <ul class="contains-task-list plugin-tasks-query-result tasks-layout-hide-urgency"></ul>
   <div class="task-count">0 tasks</div>

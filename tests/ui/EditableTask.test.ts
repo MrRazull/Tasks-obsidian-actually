@@ -310,24 +310,26 @@ describe('parseAndValidateRecurrence() tests', () => {
     };
 
     it.each([
-        // editable task, expected parsed recurrence, expected recurrence validity
-        [noRecurrenceRule, '<i>not recurring</>', true],
-        [invalidRecurrenceRule, '<i>invalid recurrence rule</i>', false],
-        [withRecurrenceRuleButNoHappensDate, '<i>due, scheduled or start date required</i>', false],
-        [withRecurrenceRuleAndHappensDate, 'every month when done', true],
+        // editable task, expected parsed recurrence, expected recurrence validity, expected status
+        [noRecurrenceRule, '', true, 'notRecurring'],
+        [invalidRecurrenceRule, '', false, 'invalidRule'],
+        [withRecurrenceRuleButNoHappensDate, '', false, 'dateRequired'],
+        [withRecurrenceRuleAndHappensDate, 'every month when done', true, 'valid'],
     ])(
         "editable task with '%s' fields should have '%s' parsed recurrence and its validity is %s",
         (
             taskEditor: (editableTask: EditableTask) => EditableTask,
             expectedParsedRecurrence: string,
             expectedRecurrenceValidity: boolean,
+            expectedStatus: string,
         ) => {
             const editableTask = EditableTask.fromTask(emptyTask, [emptyTask]);
             const editedTask = taskEditor(editableTask);
 
-            const { parsedRecurrence, isRecurrenceValid } = editedTask.parseAndValidateRecurrence();
+            const { parsedRecurrence, isRecurrenceValid, status } = editedTask.parseAndValidateRecurrence();
             expect(parsedRecurrence).toEqual(expectedParsedRecurrence);
             expect(isRecurrenceValid).toEqual(expectedRecurrenceValidity);
+            expect(status).toEqual(expectedStatus);
         },
     );
 });

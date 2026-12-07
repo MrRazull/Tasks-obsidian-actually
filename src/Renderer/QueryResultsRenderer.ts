@@ -1,6 +1,7 @@
 import { type App, type Component, Notice, debounce, setIcon, setTooltip } from 'obsidian';
 import { GlobalQuery } from '../Config/GlobalQuery';
 import type { IQuery } from '../IQuery';
+import { i18n } from '../i18n/i18n';
 import { PerformanceTracker } from '../lib/PerformanceTracker';
 import { State } from '../Obsidian/Cache';
 import { DescriptionField } from '../Query/Filter/DescriptionField';
@@ -46,6 +47,7 @@ export class QueryResultsRenderer {
     public queryResult: QueryResult;
     public filteredQueryResult: QueryResult;
     private _filterString: string = '';
+    private _filterIsInvalid = false;
 
     private readonly renderMarkdown: (
         app: App,
@@ -146,6 +148,10 @@ export class QueryResultsRenderer {
     public async render(state: State, tasks: Task[], content: HTMLDivElement) {
         this.performSearch(tasks);
         this.addToolbar(content);
+        if (this.shouldShowFilterEmptyState()) {
+            this.addFilterEmptyState(content);
+            return;
+        }
         await this.renderQueryResult(state, this.filteredQueryResult, content);
     }
 
@@ -195,28 +201,61 @@ export class QueryResultsRenderer {
 
         const toolbar = content.createDiv();
         toolbar.classList.add('plugin-tasks-toolbar');
-        this.addSearchBox(toolbar, content);
-        this.addCopyButton(toolbar);
+        const searchBox = this.addSearchBox(toolbar, content);
+        this.addCopyButton(toolbar, searchBox);
     }
 
     private addSearchBox(toolbar: HTMLDivElement, content: HTMLDivElement) {
         const label = toolbar.createEl('label');
         setIcon(label, 'lucide-filter');
         const searchBox = label.createEl('input');
+        searchBox.type = 'text';
         searchBox.value = this._filterString;
-        searchBox.placeholder = 'Filter by description...';
-        setTooltip(searchBox, 'Filter results');
+        const filterResultsLabel = i18n.t('query.toolbar.filterResults');
+        searchBox.placeholder = i18n.t('query.toolbar.filterByDescription');
+        searchBox.setAttribute('aria-label', filterResultsLabel);
+        setTooltip(searchBox, filterResultsLabel);
+
+        const clearButton = toolbar.createEl('button');
+        clearButton.classList.add('plugin-tasks-toolbar-clear-filter');
+        clearButton.type = 'button';
+        setIcon(clearButton, 'lucide-x');
+        const clearFilterLabel = i18n.t('query.toolbar.clearFilter');
+        clearButton.setAttribute('aria-label', clearFilterLabel);
+        setTooltip(clearButton, clearFilterLabel);
+
+        const feedback = toolbar.createSpan();
+        feedback.classList.add('plugin-tasks-toolbar-filter-status');
+        feedback.setAttribute('aria-live', 'polite');
+        clearButton.hidden = searchBox.value === '';
+
+        searchBox.addEventListener('input', () => {
+            clearButton.hidden = searchBox.value === '';
+            searchBox.removeAttribute('aria-invalid');
+            feedback.removeAttribute('role');
+            feedback.setAttribute('aria-live', 'polite');
+            feedback.textContent = '';
+        });
         const doSearch = async () => {
             const filterString = searchBox.value;
             await this.applySearchBoxFilterAndRerender(filterString, content);
         };
         searchBox.addEventListener('input', debounce(doSearch, 500, true));
+
+        clearButton.addEventListener('click', () => {
+            searchBox.value = '';
+            void this.applySearchBoxFilterAndRerender('', content).then(() => searchBox.focus());
+        });
+
+        this.updateFilterToolbarState(content);
+        return searchBox;
     }
 
     public async applySearchBoxFilterAndRerender(filterString: string, content: HTMLDivElement) {
         this._filterString = filterString;
 
         this.filterResults();
+        this.updateFilterToolbarState(content);
 
         // We want to retain the Toolbar, to not lose the cursor position in the search string.
         // But we need to delete any pre-existing headings, tasks and task count.
@@ -230,45 +269,122 @@ export class QueryResultsRenderer {
             lastChild.remove();
         }
 
+        if (this.shouldShowFilterEmptyState()) {
+            this.addFilterEmptyState(content);
+            return;
+        }
+
         await this.renderQueryResult(State.Warm, this.filteredQueryResult, content);
     }
 
     private filterResults() {
-        if (this._filterString === '') {
-            // As well as for efficiency, this early-return ensures the
-            // correct group counts can be displayed on headings,
-            // at least when the toolbar filter is empty.
-            this.filteredQueryResult = this.queryResult;
-            return;
-        }
-
-        const { filter, error } = new DescriptionField().createFilterOrErrorMessage(
-            'description includes ' + this._filterString,
-        );
-        if (error) {
-            // If we can't create a filter, just silently show all the matching tasks
-            this.filteredQueryResult = this.queryResult;
-            return;
-        }
-
-        this.filteredQueryResult = this.queryResult.applyFilter(filter!);
+        const filteredResult = this.resultsMatchingFilter(this._filterString);
+        this._filterIsInvalid = filteredResult === null;
+        this.filteredQueryResult = filteredResult ?? this.queryResult;
     }
 
-    private addCopyButton(toolbar: HTMLDivElement) {
+    private resultsMatchingFilter(filterString: string): QueryResult | null {
+        if (filterString === '') {
+            // Preserve the original groups and counts while the toolbar filter is empty.
+            return this.queryResult;
+        }
+
+        // The DescriptionField parser accepts one line and would silently truncate the input.
+        if (/[\r\n\u2028\u2029]/.test(filterString)) {
+            return null;
+        }
+
+        const { filter } = new DescriptionField().createFilterOrErrorMessage('description includes ' + filterString);
+        return filter ? this.queryResult.applyFilter(filter) : null;
+    }
+
+    private updateFilterToolbarState(content: HTMLDivElement): void {
+        const searchBox = content.querySelector<HTMLInputElement>('.plugin-tasks-toolbar input');
+        const clearButton = content.querySelector<HTMLButtonElement>('.plugin-tasks-toolbar-clear-filter');
+        const feedback = content.querySelector<HTMLSpanElement>('.plugin-tasks-toolbar-filter-status');
+        if (!searchBox || !clearButton || !feedback) {
+            return;
+        }
+
+        clearButton.hidden = searchBox.value === '';
+        if (this._filterIsInvalid) {
+            searchBox.setAttribute('aria-invalid', 'true');
+            feedback.setAttribute('role', 'alert');
+            feedback.removeAttribute('aria-live');
+            feedback.textContent = i18n.t('query.toolbar.filterInvalid');
+            return;
+        }
+
+        searchBox.removeAttribute('aria-invalid');
+        feedback.setAttribute('aria-live', 'polite');
+        feedback.setAttribute('role', 'status');
+        const shownTaskCount = this.queryResult.totalTasksCount;
+        if (this._filterString !== '' && (shownTaskCount > 0 || this.queryResult.totalTasksCountBeforeLimit > 0)) {
+            feedback.textContent = i18n.t('query.toolbar.matchesAmongShown', {
+                matches: this.filteredQueryResult.totalTasksCount,
+                shown: shownTaskCount,
+            });
+        } else {
+            feedback.textContent = '';
+        }
+    }
+
+    private shouldShowFilterEmptyState(): boolean {
+        return (
+            this._filterString !== '' &&
+            !this._filterIsInvalid &&
+            this.queryResult.totalTasksCount > 0 &&
+            this.filteredQueryResult.totalTasksCount === 0
+        );
+    }
+
+    private addFilterEmptyState(content: HTMLDivElement): void {
+        content.createDiv({
+            cls: 'plugin-tasks-filter-empty',
+            text: i18n.t('query.toolbar.filterNoMatches'),
+        });
+    }
+
+    private addCopyButton(toolbar: HTMLDivElement, searchBox: HTMLInputElement) {
         const copyButton = toolbar.createEl('button');
+        copyButton.classList.add('plugin-tasks-toolbar-copy-results');
         setIcon(copyButton, 'lucide-copy');
-        setTooltip(copyButton, 'Copy results');
+        const copyResultsLabel = i18n.t('query.toolbar.copyResults');
+        setTooltip(copyButton, copyResultsLabel);
+        copyButton.setAttribute('aria-label', copyResultsLabel);
         copyButton.addEventListener('click', async () => {
-            const markdown = await this.resultsAsMarkdown();
-            await navigator.clipboard.writeText(markdown);
-            new Notice('Results copied to clipboard');
+            const result = this.resultsMatchingFilter(searchBox.value);
+            const feedback = toolbar.querySelector<HTMLSpanElement>('.plugin-tasks-toolbar-filter-status');
+            if (result === null) {
+                searchBox.setAttribute('aria-invalid', 'true');
+                feedback?.setAttribute('role', 'alert');
+                feedback?.removeAttribute('aria-live');
+                if (feedback) {
+                    feedback.textContent = i18n.t('query.toolbar.invalidFilter');
+                }
+                return;
+            }
+
+            searchBox.removeAttribute('aria-invalid');
+            try {
+                const markdownRenderer = await this.renderResultsAsMarkdown(result);
+                await navigator.clipboard.writeText(markdownRenderer.markdown);
+                new Notice(i18n.t('query.toolbar.copied', { count: markdownRenderer.taskCount }));
+            } catch {
+                new Notice(i18n.t('query.toolbar.copyFailed'));
+            }
         });
     }
 
     public async resultsAsMarkdown() {
+        const markdownRenderer = await this.renderResultsAsMarkdown(this.filteredQueryResult);
+        return markdownRenderer.markdown;
+    }
+
+    private async renderResultsAsMarkdown(result: QueryResult) {
         const markdownRenderer = new MarkdownQueryResultsRenderer(this.source, this.tasksFile, this.query);
 
-        await markdownRenderer.renderQuery(State.Warm, this.filteredQueryResult);
-        return markdownRenderer.markdown;
+        await markdownRenderer.renderQuery(State.Warm, result);
+        return markdownRenderer;
     }
 }

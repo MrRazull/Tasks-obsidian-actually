@@ -1,4 +1,5 @@
 import moment from 'moment';
+import { Notice } from 'obsidian';
 import type { Task } from 'Task/Task';
 import { GlobalQuery } from '../../src/Config/GlobalQuery';
 import { resetSettings, updateSettings } from '../../src/Config/Settings';
@@ -15,6 +16,13 @@ import {
     tasksMarkdownAndPrettifiedHtml,
     verifyRenderedTasks,
 } from './RenderingTestHelpers';
+
+const { noticeMock } = vi.hoisted(() => ({ noticeMock: vi.fn() }));
+
+vi.mock('obsidian', async (importOriginal) => {
+    const obsidian = await importOriginal<typeof import('obsidian')>();
+    return { ...obsidian, Notice: noticeMock };
+});
 
 window.moment = moment;
 
@@ -106,6 +114,153 @@ describe('QueryResultsRenderer - accessing results', () => {
             "- [ ] another task
             "
         `);
+    });
+});
+
+describe('QueryResultsRenderer - toolbar filtering and copying', () => {
+    const mockedNotice = vi.mocked(Notice);
+    const tasks = ['First task', 'Second task', 'Third task'].map((description) =>
+        new TaskBuilder().description(description).build(),
+    );
+
+    beforeEach(() => mockedNotice.mockClear());
+
+    async function renderToolbar(source = 'show toolbar\nhide tree', taskList = tasks) {
+        const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+        vi.stubGlobal('navigator', { clipboard: { writeText } });
+        const renderer = makeQueryResultsRenderer(source, createTestTasksFile('file.md'), taskList);
+        const content = document.createElement('div');
+        await renderer.render(State.Warm, taskList, content);
+        const input = content.querySelector<HTMLInputElement>('.plugin-tasks-toolbar input')!;
+        const clearButton = content.querySelector<HTMLButtonElement>('.plugin-tasks-toolbar-clear-filter')!;
+        const copyButton = content.querySelector<HTMLButtonElement>('.plugin-tasks-toolbar-copy-results')!;
+        const enterFilter = (value: string) => {
+            input.value = value;
+            input.dispatchEvent(new Event('input'));
+        };
+        return { renderer, content, input, clearButton, copyButton, enterFilter, writeText };
+    }
+
+    it('localizes the filter field and copy control and keeps reset hidden while empty', async () => {
+        const { input, clearButton, copyButton } = await renderToolbar();
+
+        expect(input.type).toBe('text');
+        expect(input.getAttribute('aria-label')).toBe('Filter results');
+        expect(input.placeholder).toBe('Filter by description…');
+        expect(clearButton.getAttribute('aria-label')).toBe('Clear filter');
+        expect(clearButton.hidden).toBe(true);
+        expect(copyButton.getAttribute('aria-label')).toBe('Copy results');
+    });
+
+    it('uses the live filter on click, including when it has just been cleared', async () => {
+        const { renderer, copyButton, enterFilter, writeText } = await renderToolbar();
+
+        enterFilter('second');
+        copyButton.click();
+        await vi.waitFor(() => expect(writeText).toHaveBeenLastCalledWith('- [ ] Second task\n'));
+        expect(renderer.filterString).toBe('');
+
+        enterFilter('');
+        copyButton.click();
+        await vi.waitFor(() =>
+            expect(writeText).toHaveBeenLastCalledWith('- [ ] First task\n- [ ] Second task\n- [ ] Third task\n'),
+        );
+    });
+
+    it('shows invalid input on the field and clears that error when corrected', async () => {
+        const { content, input, copyButton, enterFilter, writeText } = await renderToolbar();
+        enterFilter('First\u2028Second');
+        copyButton.click();
+
+        expect(input.value).toBe('First\u2028Second');
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expect(content.querySelector('[role="alert"]')?.textContent).toBe(
+            'Check the description filter before copying.',
+        );
+        expect(writeText).not.toHaveBeenCalled();
+
+        enterFilter('third');
+        expect(content.querySelector('[role="alert"]')).toBeNull();
+        expect(input.hasAttribute('aria-invalid')).toBe(false);
+        copyButton.click();
+        await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+        expect(writeText).toHaveBeenCalledWith('- [ ] Third task\n');
+    });
+
+    it('shows matches among the tasks already shown by a limit', async () => {
+        const { renderer, content, input } = await renderToolbar('limit 2\nshow toolbar\nhide tree');
+
+        input.value = 'second';
+        await renderer.applySearchBoxFilterAndRerender('second', content);
+
+        expect(renderer.queryResult.totalTasksCount).toBe(2);
+        expect(renderer.queryResult.totalTasksCountBeforeLimit).toBe(3);
+        expect(renderer.filteredQueryResult.totalTasksCount).toBe(1);
+        expect(content.querySelector('.plugin-tasks-toolbar-filter-status')?.textContent).toBe(
+            'Matches in the displayed list — 1 of 2',
+        );
+        expect(await renderer.resultsAsMarkdown()).toContain('Second task');
+        expect(await renderer.resultsAsMarkdown()).not.toContain('Third task');
+    });
+
+    it('shows a separate empty state and resets immediately to the unfiltered query result', async () => {
+        const { renderer, content, clearButton, input } = await renderToolbar();
+
+        input.value = 'no matching task';
+        await renderer.applySearchBoxFilterAndRerender('no matching task', content);
+
+        expect(content.querySelector('.plugin-tasks-toolbar-filter-status')?.textContent).toBe(
+            'Matches in the displayed list — 0 of 3',
+        );
+        expect(content.querySelector('.plugin-tasks-filter-empty')?.textContent).toBe(
+            'No matches among the shown tasks.',
+        );
+        expect(clearButton.hidden).toBe(false);
+
+        clearButton.click();
+        await vi.waitFor(() => expect(renderer.filterString).toBe(''));
+
+        expect(renderer.filteredQueryResult.totalTasksCount).toBe(3);
+        expect(content.querySelector('.plugin-tasks-filter-empty')).toBeNull();
+        expect(clearButton.hidden).toBe(true);
+    });
+
+    it('copies empty Markdown and reports zero tasks when the filter has no matches', async () => {
+        const { copyButton, enterFilter, writeText } = await renderToolbar();
+        enterFilter('no matching task');
+        copyButton.click();
+
+        await vi.waitFor(() => expect(mockedNotice).toHaveBeenCalledWith('Copied 0 tasks'));
+        expect(writeText).toHaveBeenCalledWith('');
+    });
+
+    it('reports the number of tasks actually copied, including unmatched children in the tree', async () => {
+        const parent = new TaskBuilder().description('Parent match').build();
+        const child = new TaskBuilder().description('Nested child').indentation('  ').parent(parent).build();
+        // TaskBuilder links its intermediate and final Task instances to the parent.
+        parent.children.splice(0, parent.children.length - 1);
+        const { copyButton, enterFilter, writeText } = await renderToolbar('show toolbar\nshow tree', [parent, child]);
+
+        enterFilter('Parent match');
+        copyButton.click();
+
+        await vi.waitFor(() => expect(mockedNotice).toHaveBeenCalledWith('Copied 2 tasks'));
+        expect(writeText).toHaveBeenCalledWith('- [ ] Parent match\n    - [ ] Nested child\n');
+    });
+
+    it('reports a refused clipboard write and allows another attempt', async () => {
+        const { copyButton, enterFilter, writeText } = await renderToolbar();
+        writeText.mockRejectedValueOnce(new DOMException('Clipboard access denied', 'NotAllowedError'));
+        enterFilter('second');
+        copyButton.click();
+
+        await vi.waitFor(() => expect(mockedNotice).toHaveBeenCalledWith('Could not copy results to the clipboard.'));
+        expect(mockedNotice).toHaveBeenCalledTimes(1);
+        expect(writeText).toHaveBeenCalledWith('- [ ] Second task\n');
+
+        copyButton.click();
+        await vi.waitFor(() => expect(mockedNotice).toHaveBeenLastCalledWith('Copied 1 task'));
+        expect(writeText).toHaveBeenCalledTimes(2);
     });
 });
 

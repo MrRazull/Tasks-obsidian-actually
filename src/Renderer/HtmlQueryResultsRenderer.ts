@@ -1,6 +1,6 @@
 import { type App, type Component, type TFile, setIcon } from 'obsidian';
 import { getSettings } from '../Config/Settings';
-import { postponeButtonTitle, shouldShowPostponeButton } from '../DateTime/Postponer';
+import { getDateFieldToPostpone, postponeButtonTitle, shouldShowPostponeButton } from '../DateTime/Postponer';
 import type { IQuery } from '../IQuery';
 import { QueryLayout } from '../Layout/QueryLayout';
 import { TaskLayout } from '../Layout/TaskLayout';
@@ -205,31 +205,42 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
     protected extendTaskBehaviour(_listItem: HTMLLIElement, _task: Task) {}
 
     private addEditButton(listItem: HTMLElement, task: Task) {
-        const editTaskPencil = listItem.createEl('a');
-        editTaskPencil.classList.add('tasks-edit');
-        editTaskPencil.title = 'Edit task';
-        editTaskPencil.href = '#';
+        const editTaskPencil = this.createActionButton(listItem, 'tasks-edit', i18n.t('quickSearch.editTask'));
 
-        editTaskPencil.addEventListener('click', (event: MouseEvent) =>
+        editTaskPencil.addEventListener('click', (event: MouseEvent) => {
+            event.preventDefault();
             this.htmlQueryRendererParameters.editTaskPencilClickHandler(
                 event,
                 task,
                 this.htmlQueryRendererParameters.allTasks(),
-            ),
-        );
+            );
+        });
     }
 
     private addUpdateButton(listItem: HTMLElement, task: Task) {
-        const update = listItem.createEl('a');
-        update.classList.add('tasks-add-update');
-        update.title = i18n.t('quickSearch.appendUpdate');
-        update.href = '#';
-        setIcon(update, 'plus');
+        const update = this.createActionButton(listItem, 'tasks-add-update', i18n.t('quickSearch.appendUpdate'));
+        setIcon(update, 'message-square-plus');
         update.addEventListener('click', (event: MouseEvent) => {
             event.preventDefault();
             event.stopPropagation();
             new TaskUpdateModal({ app: this.obsidianApp, task }).open();
         });
+    }
+
+    private createActionButton(listItem: HTMLElement, className: string, label: string): HTMLAnchorElement {
+        const button = listItem.createEl('a');
+        button.classList.add(className);
+        button.href = '#';
+        button.title = label;
+        button.setAttribute('role', 'button');
+        button.setAttribute('aria-label', label);
+        button.addEventListener('keydown', (event: KeyboardEvent) => {
+            if (event.key === ' ') {
+                event.preventDefault();
+                button.click();
+            }
+        });
+        return button;
     }
 
     private addUrgency(listItem: HTMLElement, task: Task) {
@@ -305,6 +316,7 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
 
         link.rel = 'noopener';
         link.target = '_blank';
+        link.href = task.path || '#';
         link.classList.add('internal-link');
         if (shortMode) {
             link.classList.add('internal-link-short-mode');
@@ -313,6 +325,19 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
         let linkText: string;
         if (shortMode) {
             linkText = ' 🔗';
+            const source = task.taskLocation.precedingHeader
+                ? `${task.path} > ${task.taskLocation.precedingHeader}`
+                : task.path;
+            link.setAttribute('aria-label', i18n.t('quickSearch.openTaskSource', { source }));
+            link.title = source;
+            link.dataset.tooltip = source;
+            link.addEventListener('focus', () => this.positionSourceTooltip(link));
+            link.addEventListener('blur', () => {
+                link.style.removeProperty('--tasks-source-tooltip-left');
+                link.style.removeProperty('--tasks-source-tooltip-top');
+                link.style.removeProperty('--tasks-source-tooltip-max-width');
+                link.style.removeProperty('--tasks-source-tooltip-max-height');
+            });
         } else {
             linkText = task.getLinkText({ isFilenameUnique }) ?? '';
         }
@@ -321,6 +346,8 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
 
         // Go to the line the task is defined at
         link.addEventListener('click', async (ev: MouseEvent) => {
+            // Prevent the href fallback synchronously; the handler may await vault lookup first.
+            ev.preventDefault();
             await this.htmlQueryRendererParameters.backlinksClickHandler(ev, task);
         });
 
@@ -336,14 +363,17 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
     private addPostponeButton(listItem: HTMLElement, task: Task, shortMode: boolean) {
         const amount = 1;
         const timeUnit = 'day';
-        const buttonTooltipText = postponeButtonTitle(task, amount, timeUnit);
-
-        const button = listItem.createEl('a');
-        button.classList.add('tasks-postpone');
+        const dateField = getDateFieldToPostpone(task);
+        const dateFieldName = dateField ? i18n.t(`taskFields.${dateField.replace(/Date$/, '')}`) : '';
+        const button = this.createActionButton(
+            listItem,
+            'tasks-postpone',
+            i18n.t('quickSearch.postponeTask', { dateField: dateFieldName }),
+        );
+        button.title = postponeButtonTitle(task, amount, timeUnit);
         if (shortMode) {
             button.classList.add('tasks-postpone-short-mode');
         }
-        button.title = buttonTooltipText;
 
         button.addEventListener('click', async (ev: MouseEvent) => {
             ev.preventDefault(); // suppress the default click behavior
@@ -356,6 +386,39 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
         button.addEventListener('contextmenu', async (ev: MouseEvent) => {
             showMenu(ev, new PostponeMenu(button, task));
         });
+    }
+
+    private positionSourceTooltip(link: HTMLAnchorElement): void {
+        const ownerDocument = link.ownerDocument;
+        const ownerWindow = ownerDocument.defaultView;
+        const pane = link.closest<HTMLElement>(
+            '.workspace-leaf-content, .view-content, .markdown-preview-view, .markdown-source-view',
+        );
+        const paneRect = pane?.getBoundingClientRect();
+        const anchorRect = link.getBoundingClientRect();
+        const viewportWidth = ownerWindow?.innerWidth || ownerDocument.documentElement.clientWidth;
+        const viewportHeight = ownerWindow?.innerHeight || ownerDocument.documentElement.clientHeight;
+        const paneLeft = Math.max(0, paneRect?.left ?? 0);
+        const paneRight = Math.min(viewportWidth, paneRect?.right ?? viewportWidth);
+        const paneTop = Math.max(0, paneRect?.top ?? 0);
+        const paneBottom = Math.min(viewportHeight, paneRect?.bottom ?? viewportHeight);
+        const gutter = 8;
+        const maxWidth = Math.max(0, Math.min(384, paneRight - paneLeft - 2 * gutter));
+        const left = Math.max(paneLeft + gutter, Math.min(anchorRect.left, paneRight - maxWidth - gutter));
+        const estimatedTooltipHeight = Math.min(128, Math.max(48, maxWidth / 2));
+        const below = anchorRect.bottom + gutter;
+        const top =
+            below + estimatedTooltipHeight <= paneBottom - gutter
+                ? below
+                : Math.max(paneTop + gutter, anchorRect.top - estimatedTooltipHeight - gutter);
+
+        link.style.setProperty('--tasks-source-tooltip-left', `${left}px`);
+        link.style.setProperty('--tasks-source-tooltip-top', `${top}px`);
+        link.style.setProperty('--tasks-source-tooltip-max-width', `${maxWidth}px`);
+        link.style.setProperty(
+            '--tasks-source-tooltip-max-height',
+            `${Math.max(0, paneBottom - paneTop - 2 * gutter)}px`,
+        );
     }
 
     private addTaskCount(queryResult: QueryResult) {

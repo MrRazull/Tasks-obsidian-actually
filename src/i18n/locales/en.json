@@ -147,11 +147,33 @@
     "previewChanges": "Preview changes",
     "applyChanges": "Apply changes",
     "undoChanges": "Undo changes",
+    "sourceTasksWillChange_one": "{{count}} source task will change.",
+    "sourceTasksWillChange_other": "{{count}} source tasks will change.",
+    "before": "Before",
+    "after": "After",
+    "changesSaved": "Changes saved.",
+    "changesUndone": "Changes undone.",
+    "done": "Done",
     "queryFilterReason": "Excluded by filter",
     "pinSearch": "Find a control task",
     "pinnedControlTasks": "Pinned control tasks",
     "inResults": "In results",
     "relatedTasks": "Related tasks"
+  },
+  "query": {
+    "toolbar": {
+      "filterByDescription": "Filter by description…",
+      "filterResults": "Filter results",
+      "copyResults": "Copy results",
+      "filterInvalid": "The description filter is invalid.",
+      "invalidFilter": "Check the description filter before copying.",
+      "copyFailed": "Could not copy results to the clipboard.",
+      "copied_one": "Copied {{count}} task",
+      "copied_other": "Copied {{count}} tasks",
+      "clearFilter": "Clear filter",
+      "matchesAmongShown": "Matches in the displayed list — {{matches}} of {{shown}}",
+      "filterNoMatches": "No matches among the shown tasks."
+    }
   },
   "quickSearch": {
     "searchWholeIndex": "Whole index",
@@ -161,8 +183,12 @@
     "outsideWorkingScope": "Outside working set",
     "invalidGlobalQuery": "Global Query is invalid. Showing Global Filter results",
     "editTask": "Edit task",
+    "postponeTask": "Postpone {{dateField}} by one day",
+    "openTaskSource": "Open source note {{source}}",
     "appendUpdate": "Add update",
     "updatePrompt": "Update text",
+    "reviewUpdate": "Review update",
+    "updateDescription": "This will be added to the task line.",
     "fuzzyMatching": "Fuzzy matching",
     "fuzzyMatchingDescription": "Matches words with missing letters. Turn it off to search for the exact typed text.",
     "includeCompleted": "Include completed tasks",
@@ -170,8 +196,16 @@
     "optionsLabel": "Quick search options",
     "optionsTitle": "Quick search",
     "searchAll": "Search tasks",
-    "searchByDescription": "Type to search task descriptions.",
+    "initialGuidance": "Type to search task descriptions. Select a result to open the task in its note.",
+    "noResults": "No matching tasks.",
     "searchIncomplete": "Search incomplete tasks"
+  },
+  "recurrenceEditor": {
+    "label": "Repeat",
+    "example": "Use an English rule such as 'every week when done'.",
+    "notRecurring": "Does not repeat",
+    "invalidRule": "Invalid recurrence rule",
+    "dateRequired": "Add a start, scheduled, or due date to use this recurrence rule."
   },
   "settings": {
     "autoSuggest": {

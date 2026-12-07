@@ -4,7 +4,10 @@ import { GlobalQuery } from '../../src/Config/GlobalQuery';
 import { resetSettings, updateSettings } from '../../src/Config/Settings';
 import { State } from '../../src/Obsidian/Cache';
 import { getQueryForQueryRenderer } from '../../src/Query/QueryRendererHelper';
-import { HtmlQueryResultsRenderer } from '../../src/Renderer/HtmlQueryResultsRenderer';
+import {
+    type HTMLQueryRendererParameters,
+    HtmlQueryResultsRenderer,
+} from '../../src/Renderer/HtmlQueryResultsRenderer';
 import type { TasksFile } from '../../src/Scripting/TasksFile';
 import type { Task } from '../../src/Task/Task';
 import { mockApp } from '../__mocks__/obsidian';
@@ -22,7 +25,12 @@ import {
 
 window.moment = moment;
 
-function makeHtmlRenderer(source: string, tasksFile: TasksFile, allTasks: Task[]) {
+function makeHtmlRenderer(
+    source: string,
+    tasksFile: TasksFile,
+    allTasks: Task[],
+    rendererParameters: HTMLQueryRendererParameters = makeHtmlQueryRendererParameters(allTasks),
+) {
     const query = getQueryForQueryRenderer(source, GlobalQuery.getInstance(), tasksFile);
 
     const renderer = new HtmlQueryResultsRenderer(
@@ -30,7 +38,7 @@ function makeHtmlRenderer(source: string, tasksFile: TasksFile, allTasks: Task[]
         null,
         mockApp,
         mockHTMLRenderer,
-        makeHtmlQueryRendererParameters(allTasks),
+        rendererParameters,
         source,
         tasksFile,
         query,
@@ -155,6 +163,62 @@ limit 1
 
         expect(updateButton).not.toBeNull();
         expect(updateButton?.title).toBe('Add update');
+        expect(updateButton?.getAttribute('role')).toBe('button');
+        expect(updateButton?.getAttribute('aria-label')).toBe('Add update');
+        expect(updateButton?.getAttribute('test-icon')).toBe('message-square-plus');
+    });
+
+    it('gives row actions keyboard names and shows the short source path on focus', async () => {
+        const sourcePath = 'Projects/Long Project Name/Release.md';
+        const task = new TaskBuilder()
+            .description('Review the release')
+            .path(sourcePath)
+            .precedingHeader('Release checklist')
+            .dueDate('2023-07-10')
+            .build();
+        const editHandler = vi.fn();
+        const backlinksClickHandler = vi.fn().mockResolvedValue(undefined);
+        const backlinksMousedownHandler = vi.fn().mockResolvedValue(undefined);
+        const rendererParameters = makeHtmlQueryRendererParameters([task]);
+        rendererParameters.editTaskPencilClickHandler = editHandler;
+        rendererParameters.backlinksClickHandler = backlinksClickHandler;
+        rendererParameters.backlinksMousedownHandler = backlinksMousedownHandler;
+        const { query, renderer } = makeHtmlRenderer(
+            'short mode',
+            createTestTasksFile('query.md'),
+            [task],
+            rendererParameters,
+        );
+        const container = await renderTasks(State.Warm, renderer, [task], query);
+
+        const sourceLink = container.querySelector<HTMLAnchorElement>('.tasks-backlink .internal-link-short-mode');
+        expect(sourceLink?.textContent?.trim()).toBe('🔗');
+        expect(sourceLink?.getAttribute('aria-label')).toBe(`Open source note ${sourcePath} > Release checklist`);
+        expect(sourceLink?.getAttribute('href')).toBe(sourcePath);
+        expect(sourceLink?.tabIndex).toBe(0);
+        expect(sourceLink?.title).toBe(`${sourcePath} > Release checklist`);
+        expect(sourceLink?.dataset.tooltip).toBe(`${sourcePath} > Release checklist`);
+        const sourceActivation = new MouseEvent('click', { bubbles: true, cancelable: true });
+        sourceLink?.dispatchEvent(sourceActivation);
+        expect(sourceActivation.defaultPrevented).toBe(true);
+        expect(backlinksClickHandler).toHaveBeenCalledWith(sourceActivation, task);
+        const middleClick = new MouseEvent('mousedown', { button: 1, bubbles: true, cancelable: true });
+        sourceLink?.dispatchEvent(middleClick);
+        expect(backlinksMousedownHandler).toHaveBeenCalledWith(middleClick, task);
+
+        const editButton = container.querySelector<HTMLAnchorElement>('.tasks-edit');
+        expect(editButton?.getAttribute('role')).toBe('button');
+        expect(editButton?.getAttribute('aria-label')).toBe('Edit task');
+        const keyboardEvent = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+        editButton?.dispatchEvent(keyboardEvent);
+        expect(keyboardEvent.defaultPrevented).toBe(true);
+        expect(editHandler).toHaveBeenCalledTimes(1);
+
+        const postponeButton = container.querySelector<HTMLAnchorElement>('.tasks-postpone');
+        expect(postponeButton?.getAttribute('role')).toBe('button');
+        expect(postponeButton?.getAttribute('aria-label')).toBe('Postpone Due by one day');
+        expect(postponeButton?.title).toContain('due date');
+        expect(postponeButton?.title).toContain('right-click for more options');
     });
 
     const showTree = 'show tree\n';

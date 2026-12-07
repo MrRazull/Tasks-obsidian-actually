@@ -1,0 +1,25 @@
+.tasks-line-change-preview-row pre {
+    max-width: 100%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.tasks-line-change-preview-location {
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+.tasks-line-change-preview-label {
+    font-weight: var(--font-semibold);
+    margin-top: var(--size-4-2);
+}
+
+.tasks-quick-search-update-label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-4-2);
+}
+
+.tasks-quick-search-update-description {
+    margin-block-start: var(--size-4-1);
+}

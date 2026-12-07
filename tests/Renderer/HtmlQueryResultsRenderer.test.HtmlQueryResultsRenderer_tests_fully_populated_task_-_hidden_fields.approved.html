@@ -54,12 +54,25 @@
       <span class="task-extras">
         <span class="tasks-backlink">
           (
-          <a rel="noopener" target="_blank" class="internal-link">fileName &gt; My Header</a>
+          <a rel="noopener" target="_blank" href="some/folder/fileName.md" class="internal-link">
+            fileName &gt; My Header
+          </a>
           )
         </span>
-        <a class="tasks-edit" title="Edit task" href="#"></a>
-        <a class="tasks-add-update" title="Add update" href="#" test-icon="plus"></a>
-        <a class="tasks-postpone" title="ℹ️ Due tomorrow, on Thu 6th Jul (right-click for more options)"></a>
+        <a class="tasks-edit" href="#" title="Edit task" role="button" aria-label="Edit task"></a>
+        <a
+          class="tasks-add-update"
+          href="#"
+          title="Add update"
+          role="button"
+          aria-label="Add update"
+          test-icon="message-square-plus"></a>
+        <a
+          class="tasks-postpone"
+          href="#"
+          title="ℹ️ Due tomorrow, on Thu 6th Jul (right-click for more options)"
+          role="button"
+          aria-label="Postpone Due by one day"></a>
       </span>
     </li>
   </ul>

@@ -147,11 +147,37 @@
     "previewChanges": "Предпросмотр изменений",
     "applyChanges": "Применить изменения",
     "undoChanges": "Отменить изменения",
+    "sourceTasksWillChange_one": "Изменится {{count}} исходная задача.",
+    "sourceTasksWillChange_few": "Изменятся {{count}} исходные задачи.",
+    "sourceTasksWillChange_many": "Изменится {{count}} исходных задач.",
+    "sourceTasksWillChange_other": "Изменится {{count}} исходных задач.",
+    "before": "До",
+    "after": "После",
+    "changesSaved": "Изменения сохранены.",
+    "changesUndone": "Изменения отменены.",
+    "done": "Готово",
     "queryFilterReason": "Не прошла фильтр",
     "pinSearch": "Найти контрольную задачу",
     "pinnedControlTasks": "Закреплённые контрольные задачи",
     "inResults": "В результатах",
     "relatedTasks": "Связанные задачи"
+  },
+  "query": {
+    "toolbar": {
+      "filterByDescription": "Фильтр по описанию…",
+      "filterResults": "Фильтровать результаты",
+      "copyResults": "Скопировать результаты",
+      "filterInvalid": "Фильтр по описанию задан некорректно.",
+      "invalidFilter": "Проверьте фильтр по описанию перед копированием.",
+      "copyFailed": "Не удалось скопировать результаты в буфер обмена.",
+      "copied_one": "Скопирована {{count}} задача",
+      "copied_few": "Скопированы {{count}} задачи",
+      "copied_many": "Скопировано {{count}} задач",
+      "copied_other": "Скопировано {{count}} задач",
+      "clearFilter": "Очистить фильтр",
+      "matchesAmongShown": "Совпадений среди показанных — {{matches}} из {{shown}}",
+      "filterNoMatches": "Среди показанных задач нет совпадений."
+    }
   },
   "quickSearch": {
     "searchWholeIndex": "Весь индекс",
@@ -161,8 +187,12 @@
     "outsideWorkingScope": "Вне рабочей выборки",
     "invalidGlobalQuery": "В глобальном запросе ошибка. Показаны задачи, прошедшие глобальный фильтр.",
     "editTask": "Изменить задачу",
+    "postponeTask": "Перенести «{{dateField}}» на один день",
+    "openTaskSource": "Открыть заметку {{source}}",
     "appendUpdate": "Добавить обновление",
     "updatePrompt": "Текст обновления",
+    "reviewUpdate": "Проверить обновление",
+    "updateDescription": "Текст добавится в строку задачи.",
     "fuzzyMatching": "Нечёткий поиск",
     "fuzzyMatchingDescription": "Допускает пропуски букв. Если выключить, поиск найдёт введённую последовательность символов.",
     "includeCompleted": "Показывать завершённые задачи",
@@ -170,8 +200,16 @@
     "optionsLabel": "Параметры быстрого поиска",
     "optionsTitle": "Быстрый поиск",
     "searchAll": "Поиск задач",
-    "searchByDescription": "Введите часть описания задачи.",
+    "initialGuidance": "Введите часть описания задачи. Выберите результат, чтобы открыть задачу в заметке.",
+    "noResults": "Задачи не найдены.",
     "searchIncomplete": "Поиск незавершённых задач"
+  },
+  "recurrenceEditor": {
+    "label": "Повторять",
+    "example": "Введите правило на английском, например «every week when done».",
+    "notRecurring": "Без повтора",
+    "invalidRule": "Некорректное правило повторения",
+    "dateRequired": "Чтобы использовать повторение, укажите дату начала, запланированную дату или срок."
   },
   "settings": {
     "autoSuggest": {

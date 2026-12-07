@@ -1,5 +1,6 @@
 import moment from 'moment';
 import { resetSettings, updateSettings } from '../../src/Config/Settings';
+import { TaskUpdateModal } from '../../src/TaskTools/TaskUpdateModal';
 import { taskWithAppendedUpdate } from '../../src/TaskTools/TaskUpdate';
 import { TaskBuilder } from '../TestingTools/TaskBuilder';
 
@@ -38,5 +39,18 @@ describe('append task update', () => {
             'Follow up Check the response then close the loop',
         );
         expect(() => taskWithAppendedUpdate(task, '  \n  ')).toThrow('Enter an update');
+    });
+
+    it('labels the update field and makes preview the primary action', () => {
+        const task = new TaskBuilder().description('Follow up').build();
+        const modal = new TaskUpdateModal({ app: {} as any, task });
+        modal.onOpen();
+
+        const label = modal.contentEl.querySelector('label');
+        expect(label?.classList.contains('tasks-quick-search-update-label')).toBe(true);
+        expect(label?.querySelector('textarea')).not.toBeNull();
+        expect(modal.contentEl.textContent).toContain('This will be added to the task line.');
+        expect(modal.contentEl.querySelectorAll('button')).toHaveLength(2);
+        expect(modal.contentEl.querySelector('.modal-button-container button.mod-cta')).not.toBeNull();
     });
 });

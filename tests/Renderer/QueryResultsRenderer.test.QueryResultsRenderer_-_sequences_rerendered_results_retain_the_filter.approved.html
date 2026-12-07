@@ -11,9 +11,25 @@
 <div>
   <div class="plugin-tasks-toolbar">
     <label test-icon="lucide-filter">
-      <input placeholder="Filter by description..." test-tooltip="Filter results" />
+      <input
+        type="text"
+        placeholder="Filter by description…"
+        aria-label="Filter results"
+        test-tooltip="Filter results" />
     </label>
-    <button test-icon="lucide-copy" test-tooltip="Copy results"></button>
+    <button
+      class="plugin-tasks-toolbar-clear-filter"
+      type="button"
+      test-icon="lucide-x"
+      aria-label="Clear filter"
+      test-tooltip="Clear filter"
+      hidden=""></button>
+    <span class="plugin-tasks-toolbar-filter-status" aria-live="polite" role="status"></span>
+    <button
+      class="plugin-tasks-toolbar-copy-results"
+      test-icon="lucide-copy"
+      test-tooltip="Copy results"
+      aria-label="Copy results"></button>
   </div>
   <ul class="contains-task-list plugin-tasks-query-result tasks-layout-hide-urgency">
     <li
@@ -34,12 +50,23 @@
       <span class="task-extras">
         <span class="tasks-backlink">
           (
-          <a rel="noopener" target="_blank" class="internal-link">/</a>
+          <a rel="noopener" target="_blank" href="#" class="internal-link">/</a>
           )
         </span>
-        <a class="tasks-edit" title="Edit task" href="#"></a>
-        <a class="tasks-add-update" title="Add update" href="#" test-icon="plus"></a>
-        <a class="tasks-postpone" title="ℹ️ Due tomorrow, on Tue 2nd Dec (right-click for more options)"></a>
+        <a class="tasks-edit" href="#" title="Edit task" role="button" aria-label="Edit task"></a>
+        <a
+          class="tasks-add-update"
+          href="#"
+          title="Add update"
+          role="button"
+          aria-label="Add update"
+          test-icon="message-square-plus"></a>
+        <a
+          class="tasks-postpone"
+          href="#"
+          title="ℹ️ Due tomorrow, on Tue 2nd Dec (right-click for more options)"
+          role="button"
+          aria-label="Postpone Due by one day"></a>
       </span>
     </li>
     <li
@@ -57,11 +84,17 @@
       <span class="task-extras">
         <span class="tasks-backlink">
           (
-          <a rel="noopener" target="_blank" class="internal-link">/</a>
+          <a rel="noopener" target="_blank" href="#" class="internal-link">/</a>
           )
         </span>
-        <a class="tasks-edit" title="Edit task" href="#"></a>
-        <a class="tasks-add-update" title="Add update" href="#" test-icon="plus"></a>
+        <a class="tasks-edit" href="#" title="Edit task" role="button" aria-label="Edit task"></a>
+        <a
+          class="tasks-add-update"
+          href="#"
+          title="Add update"
+          role="button"
+          aria-label="Add update"
+          test-icon="message-square-plus"></a>
       </span>
     </li>
   </ul>
@@ -78,9 +111,27 @@
 <div>
   <div class="plugin-tasks-toolbar">
     <label test-icon="lucide-filter">
-      <input placeholder="Filter by description..." test-tooltip="Filter results" />
+      <input
+        type="text"
+        placeholder="Filter by description…"
+        aria-label="Filter results"
+        test-tooltip="Filter results" />
     </label>
-    <button test-icon="lucide-copy" test-tooltip="Copy results"></button>
+    <button
+      class="plugin-tasks-toolbar-clear-filter"
+      type="button"
+      test-icon="lucide-x"
+      aria-label="Clear filter"
+      test-tooltip="Clear filter"
+      hidden=""></button>
+    <span class="plugin-tasks-toolbar-filter-status" aria-live="polite" role="status">
+      Matches in the displayed list — 1 of 2
+    </span>
+    <button
+      class="plugin-tasks-toolbar-copy-results"
+      test-icon="lucide-copy"
+      test-tooltip="Copy results"
+      aria-label="Copy results"></button>
   </div>
   <ul class="contains-task-list plugin-tasks-query-result tasks-layout-hide-urgency">
     <li
@@ -101,12 +152,23 @@
       <span class="task-extras">
         <span class="tasks-backlink">
           (
-          <a rel="noopener" target="_blank" class="internal-link">/</a>
+          <a rel="noopener" target="_blank" href="#" class="internal-link">/</a>
           )
         </span>
-        <a class="tasks-edit" title="Edit task" href="#"></a>
-        <a class="tasks-add-update" title="Add update" href="#" test-icon="plus"></a>
-        <a class="tasks-postpone" title="ℹ️ Due tomorrow, on Tue 2nd Dec (right-click for more options)"></a>
+        <a class="tasks-edit" href="#" title="Edit task" role="button" aria-label="Edit task"></a>
+        <a
+          class="tasks-add-update"
+          href="#"
+          title="Add update"
+          role="button"
+          aria-label="Add update"
+          test-icon="message-square-plus"></a>
+        <a
+          class="tasks-postpone"
+          href="#"
+          title="ℹ️ Due tomorrow, on Tue 2nd Dec (right-click for more options)"
+          role="button"
+          aria-label="Postpone Due by one day"></a>
       </span>
     </li>
   </ul>
@@ -123,9 +185,26 @@
 <div>
   <div class="plugin-tasks-toolbar">
     <label test-icon="lucide-filter">
-      <input placeholder="Filter by description..." test-tooltip="Filter results" />
+      <input
+        type="text"
+        placeholder="Filter by description…"
+        aria-label="Filter results"
+        test-tooltip="Filter results" />
     </label>
-    <button test-icon="lucide-copy" test-tooltip="Copy results"></button>
+    <button
+      class="plugin-tasks-toolbar-clear-filter"
+      type="button"
+      test-icon="lucide-x"
+      aria-label="Clear filter"
+      test-tooltip="Clear filter"></button>
+    <span class="plugin-tasks-toolbar-filter-status" aria-live="polite" role="status">
+      Matches in the displayed list — 1 of 2
+    </span>
+    <button
+      class="plugin-tasks-toolbar-copy-results"
+      test-icon="lucide-copy"
+      test-tooltip="Copy results"
+      aria-label="Copy results"></button>
   </div>
   <ul class="contains-task-list plugin-tasks-query-result tasks-layout-hide-urgency">
     <li
@@ -146,12 +225,23 @@
       <span class="task-extras">
         <span class="tasks-backlink">
           (
-          <a rel="noopener" target="_blank" class="internal-link">/</a>
+          <a rel="noopener" target="_blank" href="#" class="internal-link">/</a>
           )
         </span>
-        <a class="tasks-edit" title="Edit task" href="#"></a>
-        <a class="tasks-add-update" title="Add update" href="#" test-icon="plus"></a>
-        <a class="tasks-postpone" title="ℹ️ Due tomorrow, on Tue 2nd Dec (right-click for more options)"></a>
+        <a class="tasks-edit" href="#" title="Edit task" role="button" aria-label="Edit task"></a>
+        <a
+          class="tasks-add-update"
+          href="#"
+          title="Add update"
+          role="button"
+          aria-label="Add update"
+          test-icon="message-square-plus"></a>
+        <a
+          class="tasks-postpone"
+          href="#"
+          title="ℹ️ Due tomorrow, on Tue 2nd Dec (right-click for more options)"
+          role="button"
+          aria-label="Postpone Due by one day"></a>
       </span>
     </li>
   </ul>

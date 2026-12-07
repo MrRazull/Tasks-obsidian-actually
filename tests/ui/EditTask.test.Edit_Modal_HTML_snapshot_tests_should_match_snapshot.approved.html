@@ -209,17 +209,25 @@
       <section class="tasks-modal-optional-dates-section">
         <label for="recurrence">
           <span class="accesskey">R</span>
-          ecurs
+          epeat
         </label>
         <input
           id="recurrence"
           type="text"
-          placeholder="Try 'every day when done'"
+          aria-describedby="recurrence-help recurrence-preview"
+          placeholder="every week when done"
           class="tasks-modal-date-input"
+          aria-invalid="false"
           accesskey="r" />
-        <code class="tasks-modal-parsed-date">
-          🔁
-          <i>not recurring</i>
+        <div id="recurrence-help" class="tasks-modal-recurrence-example svelte-xzq6jz">
+          Use an English rule such as 'every week when done'.
+        </div>
+        <code
+          id="recurrence-preview"
+          aria-live="polite"
+          aria-atomic="true"
+          class="tasks-modal-parsed-date tasks-modal-recurrence-preview svelte-xzq6jz">
+          Does not repeat
           <!---->
         </code>
         <!---->

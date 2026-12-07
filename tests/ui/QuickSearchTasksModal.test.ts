@@ -15,6 +15,7 @@ import { fromMarkdown } from '../TestingTools/TestHelpers';
 import { getTaskLineAndFile } from '../../src/Obsidian/File';
 import { GlobalQuery } from '../../src/Config/GlobalQuery';
 import { resetSettings, updateSettings } from '../../src/Config/Settings';
+import { i18n } from '../../src/i18n/i18n';
 
 vi.mock('obsidian', async () => ({
     ...(await vi.importActual('../__mocks__/obsidian')),
@@ -120,6 +121,38 @@ describe('Rendering matching tasks', () => {
         expect(getDescriptionTextContent(element)).toEqual('Write release notes');
         expect(getLocationTextContent(element)).toEqual('Release.md · Preparation');
         expect(getMetadata(element)).not.toBeNull();
+        expect(element.querySelector('.tasks-quick-search-result-snippet')).toBeNull();
+    });
+
+    it('should include the folder path when notes have the same name', () => {
+        const projectReview = new TaskBuilder().description('Review project').path('Projects/Review.md').build();
+        const archiveReview = new TaskBuilder().description('Review archive').path('Archive/Review.md').build();
+        const modal = new QuickSearchTasksModal({} as any, () => [projectReview, archiveReview], vi.fn());
+        const suggestions = modal.getSuggestions('Review');
+        const projectElement = document.createElement('div');
+        const archiveElement = document.createElement('div');
+
+        modal.renderSuggestion(
+            suggestions.find((task) => task.path === projectReview.path)!,
+            projectElement,
+        );
+        modal.renderSuggestion(
+            suggestions.find((task) => task.path === archiveReview.path)!,
+            archiveElement,
+        );
+
+        expect(getLocationTextContent(projectElement)).toContain('Projects/Review.md');
+        expect(getLocationTextContent(archiveElement)).toContain('Archive/Review.md');
+    });
+
+    it('should show guidance before searching and a no-results message after a non-matching query', () => {
+        const modal = new QuickSearchTasksModal({} as any, () => [], vi.fn());
+
+        expect(modal.getSuggestions('')).toEqual([]);
+        expect(modal.emptyStateText).toBe(i18n.t('quickSearch.initialGuidance'));
+
+        expect(modal.getSuggestions('missing')).toEqual([]);
+        expect(modal.emptyStateText).toBe(i18n.t('quickSearch.noResults'));
     });
 
     it('unloads rendered row components before rendering the next input results', () => {
@@ -142,7 +175,7 @@ describe('Rendering matching tasks', () => {
         }
     });
 
-    it('marks whole-index results outside Global Query scope and shows the source line snippet', () => {
+    it('marks whole-index results outside Global Query scope without showing raw Markdown', () => {
         const inWorkingScope = new TaskBuilder().description('Review release plan').path('Projects/Release.md').build();
         const outsideWorkingScope = new TaskBuilder()
             .description('Review release archive')
@@ -161,9 +194,7 @@ describe('Rendering matching tasks', () => {
             expect(element.querySelector('.tasks-quick-search-result-scope-badge')?.textContent).toBe(
                 'Outside working set',
             );
-            expect(element.querySelector('.tasks-quick-search-result-snippet')?.textContent).toBe(
-                outsideWorkingScope.originalMarkdown,
-            );
+            expect(element.querySelector('.tasks-quick-search-result-snippet')).toBeNull();
         } finally {
             GlobalQuery.getInstance().reset();
             resetSettings();

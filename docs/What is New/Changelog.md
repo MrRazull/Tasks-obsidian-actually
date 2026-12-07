@@ -12,6 +12,12 @@ _In recent [Tasks releases](https://github.com/obsidian-tasks-group/obsidian-tas
 
 ## 8.x releases
 
+- 8.6.4 (fork):
+  - The results toolbar reports matches within the displayed list and copies the current filter immediately.
+  - Task results have larger row controls and named links to source notes.
+  - Quick Search distinguishes an empty search from zero matches and shows folders for notes with the same name.
+  - The task editor explains the English recurrence syntax and displays validation beside the field.
+  - The Add update dialog shows a before-and-after preview and confirms when an update is saved or undone.
 - 8.6.0:
   - The minimum supported Obsidian version is now [1.13.1](https://obsidian.md/changelog/2026-06-09-desktop-v1.13.1/).
   - Add setting to control [[Postponing#Which date field is edited?|which field Postpone edits]].

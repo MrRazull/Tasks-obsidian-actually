@@ -16,6 +16,7 @@ import { QueryResultsRendererBase } from './QueryResultsRendererBase';
 export class MarkdownQueryResultsRenderer extends QueryResultsRendererBase {
     private readonly markdownLines: string[] = [];
     private taskIndentationLevel = 0;
+    private renderedTaskCount = 0;
 
     constructor(source: string, tasksFile: TasksFile, query: IQuery) {
         super(source, tasksFile, query);
@@ -25,9 +26,14 @@ export class MarkdownQueryResultsRenderer extends QueryResultsRendererBase {
         return this.markdownLines.join('\n');
     }
 
+    get taskCount(): number {
+        return this.renderedTaskCount;
+    }
+
     protected beginRender(): void {
         this.markdownLines.length = 0;
         this.taskIndentationLevel = 0;
+        this.renderedTaskCount = 0;
     }
 
     protected renderSearchResultsHeader(_queryResult: QueryResult): void {
@@ -75,6 +81,7 @@ export class MarkdownQueryResultsRenderer extends QueryResultsRendererBase {
 
     protected addTask(task: Task, _taskIndex: number): Promise<void> {
         this.markdownLines.push(this.formatTask(task));
+        this.renderedTaskCount += 1;
         return Promise.resolve();
     }
 

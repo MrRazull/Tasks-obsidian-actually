@@ -23,10 +23,13 @@ interface TaskSearchSuggestionText {
     heading: string;
 }
 
-export function taskSearchSuggestionText(task: Task): TaskSearchSuggestionText {
+export function taskSearchSuggestionText(
+    task: Task,
+    source = task.path.split('/').pop() ?? task.path,
+): TaskSearchSuggestionText {
     return {
         description: task.descriptionWithoutTags,
-        source: task.path.split('/').pop() ?? task.path,
+        source,
         heading: task.precedingHeader ?? 'No heading',
     };
 }
@@ -68,6 +71,8 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
     private readonly renderComponents: Component[] = [];
     private readonly taskSearch = new QuickSearchTaskSearch();
     private readonly outsideWorkingScope = new Set<Task>();
+    private readonly taskSourceLabels = new Map<string, string>();
+    private sourceTasks: readonly Task[] | undefined;
     private pendingSettingsSave = Promise.resolve();
     private statusEl: HTMLDivElement | undefined;
     private pendingStatus = '';
@@ -79,7 +84,7 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
     ) {
         super(app);
         this.updateSearchPrompt(getSettings().quickSearch.includeCompleted);
-        this.emptyStateText = i18n.t('quickSearch.searchByDescription');
+        this.emptyStateText = i18n.t('quickSearch.initialGuidance');
     }
 
     public onOpen(): void {
@@ -131,7 +136,13 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
         // SuggestModal replaces its result rows for each input event. Release the MarkdownRenderer
         // components owned by the previous rows before creating components for the next results.
         this.unloadRenderComponents();
-        const result = this.taskSearch.search(this.getTasks(), query);
+        const tasks = this.getTasks();
+        const result = this.taskSearch.search(tasks, query);
+        if (result.results.length > 0) {
+            this.updateTaskSourceLabels(tasks);
+        }
+        this.emptyStateText =
+            query.trim() === '' ? i18n.t('quickSearch.initialGuidance') : i18n.t('quickSearch.noResults');
         this.outsideWorkingScope.clear();
         for (const taskResult of result.results) {
             if (taskResult.outsideWorkingScope) {
@@ -143,7 +154,8 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
     }
 
     public renderSuggestion(task: Task, el: HTMLElement): void {
-        const suggestion = taskSearchSuggestionText(task);
+        const source = this.taskSourceLabels.get(task.path) ?? task.path.split('/').pop() ?? task.path;
+        const suggestion = taskSearchSuggestionText(task, source);
         el.classList.add('tasks-quick-search-result');
 
         const checkbox = el.createEl('input', {
@@ -173,11 +185,6 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
         el.createDiv({
             cls: 'tasks-quick-search-result-location',
             text: `${suggestion.source} · ${suggestion.heading}`,
-        });
-
-        el.createDiv({
-            cls: 'tasks-quick-search-result-snippet',
-            text: task.originalMarkdown.trim(),
         });
 
         el.createDiv({
@@ -220,6 +227,29 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
     private unloadRenderComponents(): void {
         this.renderComponents.forEach((component) => component.unload());
         this.renderComponents.length = 0;
+    }
+
+    private updateTaskSourceLabels(tasks: readonly Task[]): void {
+        if (this.sourceTasks === tasks) {
+            return;
+        }
+
+        this.sourceTasks = tasks;
+        const notePathsByName = new Map<string, Set<string>>();
+        for (const task of tasks) {
+            const fileName = task.path.split('/').pop() ?? task.path;
+            const normalizedFileName = fileName.toLowerCase();
+            const paths = notePathsByName.get(normalizedFileName) ?? new Set<string>();
+            paths.add(task.path);
+            notePathsByName.set(normalizedFileName, paths);
+        }
+
+        this.taskSourceLabels.clear();
+        for (const task of tasks) {
+            const fileName = task.path.split('/').pop() ?? task.path;
+            const hasSameNamedNote = (notePathsByName.get(fileName.toLowerCase())?.size ?? 0) > 1;
+            this.taskSourceLabels.set(task.path, hasSameNamedNote ? task.path : fileName);
+        }
     }
 
     private updateSearchStatus(message: string): void {
