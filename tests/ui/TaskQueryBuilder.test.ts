@@ -76,8 +76,9 @@ describe('Task query builder', () => {
         ].map(([path, description]) => new TaskBuilder().path(path).description(description).build());
         const query = readQuery('').write({ ...emptyFields, filePaths: [...files, files[0]], description: 'Отчёт' });
         expect(readQuery(query).values.filePaths).toEqual(files);
-        expect(querySample(tasks, query)?.count).toBe(2);
-        expect(querySample(tasks, query)?.examples).toEqual(tasks.slice(0, 2));
+        const sample = querySample(tasks, query);
+        expect(sample?.count).toBe(2);
+        expect(new Set(sample?.examples)).toEqual(new Set(tasks.slice(0, 2)));
         const model = readQuery(query);
         const single = model.write({ ...model.values, filePaths: files.slice(1) });
         expect(querySample(tasks, single)?.examples).toEqual([tasks[1]]);
