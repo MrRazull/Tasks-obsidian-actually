@@ -8,6 +8,7 @@ import {
     PluginSettingTab,
     Setting,
     type SettingDefinition,
+    type SettingDefinitionGroup,
     type SettingDefinitionItem,
     type SettingGroupItem,
     type ToggleComponent,
@@ -22,7 +23,9 @@ import { createStatusRegistryReport } from '../Statuses/StatusRegistryReport';
 import { i18n } from '../i18n/i18n';
 import type { TasksEvents } from '../Obsidian/TasksEvents';
 import { DateRulesModal } from '../Capture/DateRulesModal';
+import { standardStatusLabel } from '../Renderer/standardStatusLabel';
 import { quickSearchOptions } from '../ui/QuickSearchOptionsModal';
+import { settingsNavigation } from './SettingsNavigation';
 import * as Themes from './Themes';
 import {
     POSTPONE_DATE_FIELD_VALUES,
@@ -178,12 +181,17 @@ export class SettingsTab extends PluginSettingTab {
     private withReload(key: keyof Settings, inner: (setting: Setting, refreshReloadButton: () => void) => void) {
         return (setting: Setting) => {
             let reloadBtn: ButtonComponent | null = null;
+            const notice = setting.descEl.createDiv({
+                cls: 'tasks-settings-reload',
+                text: i18n.t('settings.navigation.reload'),
+            });
             const refreshReloadButton = () => {
                 const needsReload =
                     JSON.stringify(getSettings()[key]) !== JSON.stringify(getSettingsAtPluginLoad()[key]);
                 if (needsReload && reloadBtn === null) {
                     reloadBtn = this.addReloadButton(setting);
                 }
+                notice.hidden = !needsReload;
                 reloadBtn?.buttonEl.toggle(needsReload);
             };
             inner(setting, refreshReloadButton);
@@ -206,20 +214,37 @@ export class SettingsTab extends PluginSettingTab {
     }
 
     public getSettingDefinitions(): SettingDefinitionItem[] {
-        return [
-            this.captureGroup(),
-            this.quickSearchGroup(),
-            this.globalDefaultsGroup(),
-            this.searchesGroup(),
-            this.datesGroup(),
-            this.postponeGroup(),
-            this.datesFromFilenamesGroup(),
-            this.recurringTasksGroup(),
-            this.taskEntryGroup(),
+        const sections = [
+            {
+                id: 'entry',
+                label: i18n.t('settings.navigation.entry'),
+                groups: [this.captureGroup(), this.taskEntryGroup()],
+            },
+            {
+                id: 'search',
+                label: i18n.t('settings.navigation.searchSection'),
+                groups: [this.quickSearchGroup(), this.searchesGroup()],
+            },
+            {
+                id: 'dates',
+                label: i18n.t('settings.navigation.dates'),
+                groups: [
+                    this.datesGroup(),
+                    this.postponeGroup(),
+                    this.recurringTasksGroup(),
+                    this.datesFromFilenamesGroup(),
+                ],
+            },
+            {
+                id: 'format',
+                label: i18n.t('settings.navigation.format'),
+                groups: [this.globalDefaultsGroup()],
+            },
         ];
+        return [settingsNavigation(this.containerEl, sections), ...sections.flatMap((section) => section.groups)];
     }
 
-    private quickSearchGroup(): SettingDefinitionItem {
+    private quickSearchGroup(): SettingDefinitionGroup {
         return {
             type: 'group',
             cls: 'tasks-quick-search-settings',
@@ -266,9 +291,11 @@ export class SettingsTab extends PluginSettingTab {
 
     // ---- Global defaults (filter + query) ---------------------------------
 
-    private globalDefaultsGroup(): SettingDefinitionItem {
+    private globalDefaultsGroup(): SettingDefinitionGroup {
         return {
             type: 'group',
+            cls: 'tasks-global-defaults-settings',
+            heading: i18n.t('settings.navigation.defaults'),
             items: [
                 this.taskFormatDefinition(),
                 {
@@ -325,19 +352,32 @@ export class SettingsTab extends PluginSettingTab {
     }
 
     private openGlobalQueryModal(): void {
-        new GlobalQueryModal(this.app, getSettings().globalQuery, async (value) => {
-            updateSettings({ globalQuery: value });
-            GlobalQuery.getInstance().set(value);
+        new GlobalQueryModal(this.app, getSettings().globalQuery, (value) => this.saveGlobalQuery(value)).open();
+    }
+
+    public async saveGlobalQuery(value: string): Promise<void> {
+        const query = GlobalQuery.getInstance();
+        const previousSetting = getSettings().globalQuery;
+        const previousSource = query.get();
+        updateSettings({ globalQuery: value });
+        query.set(value);
+        try {
             await this.plugin.saveSettings();
-            this.events.triggerReloadOpenSearchResults();
-        }).open();
+        } catch (error) {
+            // A newer editor may have committed a different value during the write.
+            if (getSettings().globalQuery === value) updateSettings({ globalQuery: previousSetting });
+            if (query.get() === value) query.set(previousSource);
+            throw error;
+        }
+        this.events.triggerReloadOpenSearchResults();
     }
 
     // ---- Searches & search results ---------------------------------------
 
-    private searchesGroup(): SettingDefinitionItem {
+    private searchesGroup(): SettingDefinitionGroup {
         return {
             type: 'group',
+            cls: 'tasks-searches-settings',
             heading: i18n.t('settings.searches.heading'),
             items: [
                 this.presetsPage(),
@@ -345,10 +385,9 @@ export class SettingsTab extends PluginSettingTab {
                     name: i18n.t('settings.globalQuery.heading'),
                     desc: i18n.t('settings.globalQuery.query.shortDescription'),
                     render: this.withDocs((setting) => {
-                        setting.addExtraButton((btn) =>
+                        setting.addButton((btn) =>
                             btn
-                                .setIcon('pencil')
-                                .setTooltip(i18n.t('common.edit'))
+                                .setButtonText(i18n.t('settings.navigation.editQuery'))
                                 .onClick(() => this.openGlobalQueryModal()),
                         );
                     }, 'https://publish.obsidian.md/tasks/Queries/Global+Query'),
@@ -582,6 +621,7 @@ export class SettingsTab extends PluginSettingTab {
                             const q = query.toLowerCase();
                             return (
                                 status.name.toLowerCase().includes(q) ||
+                                standardStatusLabel(status).toLowerCase().includes(q) ||
                                 status.symbol.toLowerCase().includes(q) ||
                                 humanizeStatusType(status.type).toLowerCase().includes(q)
                             );
@@ -763,7 +803,7 @@ export class SettingsTab extends PluginSettingTab {
         const symbol = status.symbol || ' ';
         const nextSymbol = status.nextStatusSymbol || ' ';
         return {
-            name: status.name || i18n.t('settings.statuses.unnamed'),
+            name: standardStatusLabel(status) || i18n.t('settings.statuses.unnamed'),
             render: (setting) => {
                 // Prepend the symbol and transition to the left of the row's
                 // name — reads as the list marker for the friendly name beside
@@ -825,7 +865,7 @@ export class SettingsTab extends PluginSettingTab {
         await leaf.openFile(file);
     }
 
-    private captureGroup(): SettingDefinitionItem {
+    private captureGroup(): SettingDefinitionGroup {
         return {
             type: 'group',
             cls: 'tasks-capture-settings',
@@ -898,9 +938,10 @@ export class SettingsTab extends PluginSettingTab {
 
     // ---- Date stamps from the task form and status changes ----------------
 
-    private datesGroup(): SettingDefinitionItem {
+    private datesGroup(): SettingDefinitionGroup {
         return {
             type: 'group',
+            cls: 'tasks-dates-settings',
             heading: i18n.t('settings.dates.heading'),
             items: [
                 {
@@ -933,7 +974,7 @@ export class SettingsTab extends PluginSettingTab {
 
     // ---- Postpone ---------------------------------------------------------
 
-    private postponeGroup(): SettingDefinitionItem {
+    private postponeGroup(): SettingDefinitionGroup {
         // Keep keys and i18n calls vertically aligned for readability
         // prettier-ignore
         const postponeDateFieldOptionText: Record<PostponeDateField, string> = {
@@ -947,6 +988,7 @@ export class SettingsTab extends PluginSettingTab {
 
         return {
             type: 'group',
+            cls: 'tasks-postpone-settings',
             heading: i18n.t('settings.postponeButton.heading'),
             items: [
                 {
@@ -975,9 +1017,10 @@ export class SettingsTab extends PluginSettingTab {
 
     // ---- Dates from file names -------------------------------------------
 
-    private datesFromFilenamesGroup(): SettingDefinitionItem {
+    private datesFromFilenamesGroup(): SettingDefinitionGroup {
         return {
             type: 'group',
+            cls: 'tasks-dates-from-filenames-settings',
             heading: i18n.t('settings.datesFromFileNames.heading'),
             items: [
                 {
@@ -1054,9 +1097,10 @@ export class SettingsTab extends PluginSettingTab {
 
     // ---- Recurring tasks --------------------------------------------------
 
-    private recurringTasksGroup(): SettingDefinitionItem {
+    private recurringTasksGroup(): SettingDefinitionGroup {
         return {
             type: 'group',
+            cls: 'tasks-recurring-tasks-settings',
             heading: i18n.t('settings.recurringTasks.heading'),
             items: [
                 {
@@ -1087,9 +1131,10 @@ export class SettingsTab extends PluginSettingTab {
 
     // ---- Task entry (auto-suggest + dialog access keys) -------------------
 
-    private taskEntryGroup(): SettingDefinitionItem {
+    private taskEntryGroup(): SettingDefinitionGroup {
         return {
             type: 'group',
+            cls: 'tasks-task-entry-settings',
             heading: i18n.t('settings.taskEntry.heading'),
             items: [
                 {
@@ -1116,11 +1161,16 @@ export class SettingsTab extends PluginSettingTab {
                     desc: i18n.t('settings.autoSuggest.minLength.description'),
                     visible: () => getSettings().autoSuggestInEditor,
                     render: this.withReload('autoSuggestMinMatch', (setting, refreshReloadButton) => {
+                        const valueEl = setting.controlEl.createEl('output', {
+                            cls: 'tasks-settings-value',
+                            text: String(getSettings().autoSuggestMinMatch),
+                        });
                         setting.addSlider((slider) => {
                             slider
                                 .setLimits(0, 3, 1)
                                 .setValue(getSettings().autoSuggestMinMatch)
                                 .onChange(async (value) => {
+                                    valueEl.textContent = String(value);
                                     updateSettings({ autoSuggestMinMatch: value });
                                     await this.plugin.saveSettings();
                                     refreshReloadButton();
@@ -1133,11 +1183,16 @@ export class SettingsTab extends PluginSettingTab {
                     desc: i18n.t('settings.autoSuggest.maxSuggestions.description'),
                     visible: () => getSettings().autoSuggestInEditor,
                     render: this.withReload('autoSuggestMaxItems', (setting, refreshReloadButton) => {
+                        const valueEl = setting.controlEl.createEl('output', {
+                            cls: 'tasks-settings-value',
+                            text: String(getSettings().autoSuggestMaxItems),
+                        });
                         setting.addSlider((slider) => {
                             slider
                                 .setLimits(3, 20, 1)
                                 .setValue(getSettings().autoSuggestMaxItems)
                                 .onChange(async (value) => {
+                                    valueEl.textContent = String(value);
                                     updateSettings({ autoSuggestMaxItems: value });
                                     await this.plugin.saveSettings();
                                     refreshReloadButton();

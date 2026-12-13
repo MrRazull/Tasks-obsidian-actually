@@ -13,6 +13,10 @@
   },
   "modals": {
     "customStatusModal": {
+      "invalidName": "Enter a status name.",
+      "invalidSymbol": "Enter one character. Use a space for an empty checkbox.",
+      "onHold": "On hold",
+      "nonTask": "Not a task",
       "editAvailableAsCommand": {
         "description": "If enabled this status will be available as a command so you can assign a hotkey and toggle the status using it.",
         "name": "Available as command"
@@ -172,10 +176,35 @@
       "copied_other": "Copied {{count}} tasks",
       "clearFilter": "Clear filter",
       "matchesAmongShown": "Matches in the displayed list — {{matches}} of {{shown}}",
-      "filterNoMatches": "No matches among the shown tasks."
+      "filterNoMatches": "No matches among the shown tasks.",
+      "openSourceFailed": "Could not open the source note.",
+      "sourceLineUncertain": "Opened the note. Could not identify the task line with certainty.",
+      "searchBeforeLimit": "Search all query matches",
+      "searchShownOnly": "Search displayed tasks only",
+      "beforeLimit": "Before limits — {{total}}",
+      "matchesBeforeLimit": "Matches before limits — {{matches}} of {{total}}",
+      "copyCount": "Copy tasks ({{total}})",
+      "moreActions": "More actions",
+      "changeDate": "{{field}} · {{from}} → {{to}}",
+      "moreIntervals": "Other intervals · {{field}}",
+      "noMatchesBeforeLimit": "No matches before limits.",
+      "postponeHint": "Right-click for other intervals",
+      "copyShort": "Copy",
+      "editShort": "Edit",
+      "updateShort": "Add update",
+      "boardShort": "Board",
+      "postponeShort": "+1 day",
+      "sourceShort": "Source",
+      "totalShown": "Shown {{shown}} of {{total}}",
+      "totalTasks": "Tasks · {{total}}"
     }
   },
   "quickSearch": {
+    "autoSave": "Changes apply immediately to this and future searches in this vault.",
+    "closeOptions": "Done",
+    "optionsSaveFailed": "Search preferences could not be saved. Check them after restarting.",
+    "noHeading": "No heading",
+    "changedSource": "Tasks: Could not open the selected task.\nIt may have changed. Try searching again.",
     "searchWholeIndex": "Whole index",
     "workingScope": "Working set",
     "scope": "Where to search",
@@ -198,7 +227,16 @@
     "searchAll": "Search tasks",
     "initialGuidance": "Type to search task descriptions. Select a result to open the task in its note.",
     "noResults": "No matching tasks.",
-    "searchIncomplete": "Search incomplete tasks"
+    "searchIncomplete": "Search incomplete tasks",
+    "openHint": "Enter to open the source note",
+    "showOnBoard": "Show on board",
+    "linkToBoard": "Link to board",
+    "linkFailed": "Could not link the task to a board. Check the source line and that Kanban is available.",
+    "sourceUncertain": "The card changed or is ambiguous. Search again.",
+    "inferredDate": "From file name",
+    "optionsShort": "Options",
+    "actionsHint": "Tab — task actions",
+    "matchCount": "Found · {{total}}"
   },
   "recurrenceEditor": {
     "label": "Repeat",
@@ -316,8 +354,8 @@
         "placeholder": "e.g. #task or TODO"
       },
       "removeFilter": {
-        "description": "Enabling this removes the string that you set as global filter from the task description when displaying a task.",
-        "name": "Remove global filter from description"
+        "description": "Hide the filter text when displaying tasks. The text stays in the source note.",
+        "name": "Hide the global filter in results"
       }
     },
     "globalQuery": {
@@ -391,7 +429,7 @@
           "line3": "Only enable this if you trust the current and future contents of this vault, including files you may later download, copy, or sync from other people.",
           "line4": "This setting is stored on this device only; enable it separately on each device where you use this vault."
         },
-        "name": "Enable custom searches"
+        "name": "Allow JavaScript in queries"
       },
       "heading": "Searches"
     },
@@ -469,16 +507,40 @@
       "unnamed": "(unnamed)"
     },
     "taskEntry": {
-      "heading": "Task entry"
+      "heading": "Suggestions and keyboard shortcuts"
+    },
+    "navigation": {
+      "search": "Search settings",
+      "clear": "Clear",
+      "sections": "Tasks settings sections",
+      "all": "All",
+      "entry": "Entry",
+      "searchSection": "Search",
+      "dates": "Dates",
+      "format": "Format & statuses",
+      "defaults": "Task format, filter and statuses",
+      "empty": "No settings found. Try another word or clear your search.",
+      "results": "Matches across all sections",
+      "editQuery": "Edit",
+      "reload": "Reload Obsidian to apply this change."
     }
   },
   "taskEditor": {
+    "descriptionPlaceholder": "Take out the trash",
     "additionalFields": "Additional fields",
     "calendarFor": "Calendar for {{field}}",
     "cancel": "Cancel",
     "configureFields": "Configure visible fields",
+    "fieldOptions": {
+      "title": "Fields to show",
+      "help": "Checked fields appear in every task editor. Hiding a field keeps its data.",
+      "dates": "Dates",
+      "details": "Task details",
+      "apply": "Apply",
+      "saveFailed": "Could not save settings. Try again."
+    },
     "create": "Create task",
-    "datePlaceholder": "e.g. tomorrow or 2027-04-11",
+    "datePlaceholder": "e.g. tomorrow",
     "description": "Description",
     "edit": "Edit task",
     "filledFields": "{{count}} filled",
@@ -488,7 +550,64 @@
     "today": "Today",
     "todayFor": "{{field}} today",
     "tomorrow": "Tomorrow",
-    "tomorrowFor": "{{field}} tomorrow"
+    "tomorrowFor": "{{field}} tomorrow",
+    "dependencies": {
+      "before": "What must be done first",
+      "beforeSearch": "Find a prerequisite",
+      "after": "Tasks waiting for this one",
+      "afterSearch": "Find a dependent task",
+      "emptyVault": "Blocking and blocked by fields are disabled when vault tasks is empty"
+    },
+    "sourceChanged": "The source task changed before it could be saved. Your edits are still in this form.",
+    "copyDraft": "Copy my edits",
+    "copyDraftAndOpenSource": "Copy my edits and open the note",
+    "draftCopied": "Your edits were copied as Markdown.",
+    "copyDraftFailed": "Could not copy your edits. Your draft is still here.",
+    "openConflictSourceFailed": "Your edits were copied, but the note could not be opened.",
+    "draftBlockedBy": "Blocked by (no task ID):",
+    "draftBlocking": "Tasks that should depend on this task:",
+    "draftRemovedBlocking": "Tasks to unlink:",
+    "draftFields": {
+      "created": "Created",
+      "done": "Done",
+      "cancelled": "Cancelled",
+      "recurrence": "Recurrence"
+    },
+    "dependencyDelete": "Remove link to {{task}}",
+    "saveFailed": "Could not save. Your edits are still in this form.",
+    "rollbackConflict": "Some linked tasks changed. Check these files before retrying.",
+    "original": "Original line",
+    "current": "Current line",
+    "draft": "Your edits",
+    "lineMissing": "Line unavailable",
+    "priority": "Priority",
+    "status": "Status",
+    "fromFilename": "From file name",
+    "priorities": {
+      "lowest": "Lowest",
+      "low": "Low",
+      "none": "Normal",
+      "medium": "Medium",
+      "high": "High",
+      "highest": "Highest"
+    },
+    "fields": "Choose fields",
+    "planGroup": "Priority, status and repeat",
+    "linksGroup": "Dependencies",
+    "historyGroup": "Task history",
+    "clearDate": "Clear",
+    "clearDateFor": "Clear {{field}} date",
+    "previewChanges": "Review changes",
+    "removeLink": "Remove",
+    "fixErrors": "Go to error",
+    "createdOn": "Created {{date}}",
+    "nameRequired": "Enter a task description",
+    "standardStatus": {
+      "todo": "Todo",
+      "done": "Done",
+      "inProgress": "In Progress",
+      "cancelled": "Cancelled"
+    }
   },
   "taskCapture": {
     "applyRulesCommand": "Apply task date rules",
@@ -550,5 +669,10 @@
     "due": "Due",
     "scheduled": "Scheduled",
     "start": "Start"
+  },
+  "editModal": {
+    "dependencies": {
+      "noMatchingTasks": "No matching tasks"
+    }
   }
 }

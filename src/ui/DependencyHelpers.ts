@@ -4,6 +4,8 @@ import { GlobalFilter } from '../Config/GlobalFilter';
 
 const MAX_SEARCH_RESULTS = 20;
 
+export const DISMISS_DEPENDENCY_SEARCH_EVENT = 'tasks-dismiss-dependency-search';
+
 /**
  * Return the text to use for searching and displaying tasks, for the dependency fields.
  *

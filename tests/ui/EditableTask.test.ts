@@ -1,5 +1,6 @@
 import moment from 'moment';
 import type { Task } from 'Task/Task';
+import type { TaskLineChange } from '../../src/Obsidian/TaskLineChanges';
 import { GlobalFilter } from '../../src/Config/GlobalFilter';
 import { Status } from '../../src/Statuses/Status';
 import { OnCompletion } from '../../src/Task/OnCompletion';
@@ -76,6 +77,10 @@ describe('EditableTask tests', () => {
                   "type": "TODO",
                 },
               },
+              "unindexedBlockedByIds": [
+                "123456",
+                "abc123",
+              ],
             }
         `);
     });
@@ -93,6 +98,46 @@ describe('EditableTask tests', () => {
 
         expect(editableTask.blocking).toEqual([blockedTask]);
         expect(editableTask.blockedBy).toEqual([blockingTask]);
+    });
+
+    it('copies the full draft as Markdown without writing linked notes', () => {
+        const taskToEdit = new TaskBuilder().description('Original').id('task-id').build();
+        const withId = new TaskBuilder().description('Has an ID').id('external-id').build();
+        const withoutId = new TaskBuilder().description('Needs an ID').build();
+        const blocked = new TaskBuilder().description('Will be blocked').build();
+        const removed = new TaskBuilder().description('Was blocked').dependsOn(['task-id']).build();
+        const allTasks = [taskToEdit, withId, withoutId, blocked, removed];
+        const editableTask = EditableTask.fromTask(taskToEdit, allTasks);
+        editableTask.description = 'My draft';
+        editableTask.dueDate = '2024-06-05';
+        editableTask.priority = 'high';
+        editableTask.recurrenceRule = 'every week';
+        editableTask.blockedBy = [withId, withoutId];
+        editableTask.blocking = [blocked];
+
+        const draft = editableTask.toDraftMarkdown(taskToEdit);
+        const [taskLine, details] = draft.split(/\n(.*)/s);
+        expect(taskLine).toContain('- [ ] My draft');
+        expect(taskLine).toContain('2024-06-05');
+        expect(taskLine).toContain('\u23eb');
+        expect(taskLine).toContain('every week');
+        expect(taskLine).toContain('external-id');
+        expect(details).toContain('Needs an ID');
+        expect(details).toContain('Will be blocked');
+        expect(details).toContain('Was blocked');
+        expect(replaceTaskWithTasks).not.toHaveBeenCalled();
+    });
+
+    it('keeps unindexed dependency IDs in the draft and removes explicitly unlinked tasks', () => {
+        const removed = new TaskBuilder().description('Removed dependency').id('remove-this').build();
+        const task = new TaskBuilder().description('Original').dependsOn(['remove-this', 'keep-this']).build();
+        const editableTask = EditableTask.fromTask(task, [task, removed]);
+        editableTask.blockedBy = [];
+
+        const markdown = editableTask.toDraftMarkdown(task);
+        expect(markdown).toContain('keep-this');
+        expect(markdown).not.toContain('remove-this');
+        expect(replaceTaskWithTasks).not.toHaveBeenCalled();
     });
 
     it('does not change dependency IDs or write other tasks in a line-only form', async () => {
@@ -118,10 +163,20 @@ describe('EditableTask tests', () => {
         const editableTask = EditableTask.fromTask(taskToEdit, allTasks);
         editableTask.blocking = [externalTask];
 
-        await editableTask.applyEdits(taskToEdit, allTasks);
+        const links: TaskLineChange[] = [];
+        await editableTask.applyEdits(taskToEdit, allTasks, links);
 
-        expect(replaceTaskWithTasks).toHaveBeenCalledTimes(1);
-        expect(replaceTaskWithTasks).toHaveBeenCalledWith(expect.objectContaining({ originalTask: externalTask }));
+        expect(replaceTaskWithTasks).not.toHaveBeenCalled();
+        expect(links).toEqual([{ task: externalTask, line: expect.stringContaining('task-id') }]);
+    });
+
+    it('preserves unindexed link IDs in their original order when saving unrelated edits', async () => {
+        const task = new TaskBuilder().description('Original').dependsOn(['missing', 'known', 'missing2']).build();
+        const allTasks = [task, new TaskBuilder().description('Known').id('known').build()];
+        const editor = EditableTask.fromTask(task, allTasks);
+        editor.description = 'Updated';
+        const [updated] = await editor.applyEdits(task, allTasks);
+        expect(updated.dependsOn).toEqual(task.dependsOn);
     });
 
     it('should remember to add global filter when it is absent in task description', () => {
@@ -203,7 +258,10 @@ describe('EditableTask tests', () => {
               "_urgency": null,
               "blockLink": " ^dcf64c",
               "children": [],
-              "dependsOn": [],
+              "dependsOn": [
+                "123456",
+                "abc123",
+              ],
               "description": "",
               "id": "abcdef",
               "indentation": "  ",

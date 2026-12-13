@@ -40,6 +40,11 @@ export class GlobalQuery {
         return GlobalQuery.instance;
     }
 
+    /** The original query text, including comments and whitespace. */
+    public get(): string {
+        return this._source;
+    }
+
     public set(source: string) {
         this._source = source;
     }

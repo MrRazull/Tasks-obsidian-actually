@@ -1,4 +1,4 @@
-import type { App, CachedMetadata, Debouncer, Reference, TFile, Vault } from 'obsidian';
+import type { App, CachedMetadata, Debouncer, KeymapEventListener, Reference, TFile, Vault } from 'obsidian';
 import { StateEffect, StateField } from '@codemirror/state';
 import type { SimulatedFile } from '../Obsidian/SimulatedFile';
 import { MockDataLoader } from '../TestingTools/MockDataLoader';
@@ -354,13 +354,24 @@ export function resetLastModalState(): void {
     lastModalState.opened = false;
 }
 
+export class Scope {
+    constructor(_parent?: Scope) {}
+
+    public register(_modifiers: string[] | null, _key: string | null, callback: KeymapEventListener) {
+        return { callback };
+    }
+
+    public unregister(_handler: { callback: KeymapEventListener }): void {}
+}
+
 // Minimal Modal mock for tests that inspect modal text produced by UI callbacks.
 export class Modal {
+    public scope = new Scope();
     public contentEl: HTMLDivElement;
     public modalEl: HTMLDivElement;
     public titleEl: HTMLDivElement;
 
-    constructor(_app?: App) {
+    constructor(public app?: App) {
         this.contentEl = document.createElement('div');
         this.modalEl = document.createElement('div');
         this.titleEl = document.createElement('div');

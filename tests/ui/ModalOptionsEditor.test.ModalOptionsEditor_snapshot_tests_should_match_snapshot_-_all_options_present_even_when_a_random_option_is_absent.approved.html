@@ -1,64 +1,68 @@
 <div class="tasks-options-modal">
+  <p class="tasks-options-help">Checked fields appear in every task editor. Hiding a field keeps its data.</p>
   <div class="tasks-options-modal-checkboxes">
-    <label>
-      <input type="checkbox" id="priority" />
-      <span>Priority</span>
-    </label>
-    <hr />
-    <!---->
-    <label>
-      <input type="checkbox" id="recurrence" />
-      <span>Recurrence</span>
-    </label>
-    <!---->
-    <label>
-      <input type="checkbox" id="due" />
-      <span>Due</span>
-    </label>
-    <!---->
-    <label>
-      <input type="checkbox" id="scheduled" />
-      <span>Scheduled</span>
-    </label>
-    <!---->
-    <label>
-      <input type="checkbox" id="start" />
-      <span>Start</span>
-    </label>
-    <hr />
-    <!---->
-    <label>
-      <input type="checkbox" id="before_this" />
-      <span>Before this</span>
-    </label>
-    <!---->
-    <label>
-      <input type="checkbox" id="after_this" />
-      <span>After this</span>
-    </label>
-    <hr />
-    <!---->
-    <label>
-      <input type="checkbox" id="status" />
-      <span>Status</span>
-    </label>
-    <!---->
-    <label>
-      <input type="checkbox" id="created" />
-      <span>Created</span>
-    </label>
-    <!---->
-    <label>
-      <input type="checkbox" id="done" />
-      <span>Done</span>
-    </label>
-    <!---->
-    <label>
-      <input type="checkbox" id="cancelled" />
-      <span>Cancelled</span>
-    </label>
-    <!---->
+    <fieldset>
+      <legend>Dates</legend>
+      <label>
+        <input type="checkbox" id="tasks-visible-scheduled" />
+        <span>Scheduled</span>
+      </label>
+      <label>
+        <input type="checkbox" id="tasks-visible-due" />
+        <span>Due</span>
+      </label>
+      <label>
+        <input type="checkbox" id="tasks-visible-start" />
+        <span>Start</span>
+      </label>
+      <!---->
+    </fieldset>
+    <fieldset>
+      <legend>Task details</legend>
+      <label>
+        <input type="checkbox" id="tasks-visible-priority" />
+        <span>Priority</span>
+      </label>
+      <label>
+        <input type="checkbox" id="tasks-visible-status" />
+        <span>Status</span>
+      </label>
+      <label>
+        <input type="checkbox" id="tasks-visible-recurrence" />
+        <span>Recurrence</span>
+      </label>
+      <!---->
+    </fieldset>
+    <fieldset>
+      <legend>Dependencies</legend>
+      <label>
+        <input type="checkbox" id="tasks-visible-before_this" />
+        <span>What must be done first</span>
+      </label>
+      <label>
+        <input type="checkbox" id="tasks-visible-after_this" />
+        <span>Tasks waiting for this one</span>
+      </label>
+      <!---->
+    </fieldset>
+    <fieldset>
+      <legend>Task history</legend>
+      <label>
+        <input type="checkbox" id="tasks-visible-created" />
+        <span>Created</span>
+      </label>
+      <label>
+        <input type="checkbox" id="tasks-visible-done" />
+        <span>Done</span>
+      </label>
+      <label>
+        <input type="checkbox" id="tasks-visible-cancelled" />
+        <span>Cancelled</span>
+      </label>
+      <!---->
+    </fieldset>
   </div>
+  <!---->
   <div class="tasks-options-modal-footer">
     <button type="button" class="mod-cta">Apply</button>
     <button type="button">Cancel</button>

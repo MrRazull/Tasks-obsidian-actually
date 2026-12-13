@@ -9,17 +9,19 @@ import {
     TFile,
     debounce,
 } from 'obsidian';
-import { App, Keymap } from 'obsidian';
+import { App, Keymap, Notice } from 'obsidian';
+import { i18n } from '../i18n/i18n';
 import { GlobalQuery } from '../Config/GlobalQuery';
 import { getQueryForQueryRenderer } from '../Query/QueryRendererHelper';
 import type TasksPlugin from '../main';
 import type { State } from '../Obsidian/Cache';
-import { getTaskLineAndFile, replaceTaskWithTasks } from '../Obsidian/File';
+import { getTaskLineAndFile, getUnambiguousTaskSourceLine, replaceTaskWithTasks } from '../Obsidian/File';
 import { TaskModal } from '../Obsidian/TaskModal';
 import type { TasksEvents } from '../Obsidian/TasksEvents';
 import { TasksFile } from '../Scripting/TasksFile';
 import { DateFallback } from '../DateTime/DateFallback';
 import type { Task } from '../Task/Task';
+import { addBuilderToResults } from '../ui/TaskQueryBuilder';
 import { type BacklinksEventHandler, type EditButtonClickHandler, QueryResultsRenderer } from './QueryResultsRenderer';
 import { TaskLineRenderer } from './TaskLineRenderer';
 
@@ -70,6 +72,7 @@ export class QueryRenderer {
             tasksFile,
         });
         context.addChild(queryRenderChild);
+        queryRenderChild.sectionLine = () => context.getSectionInfo(element)?.lineStart;
         queryRenderChild.load();
     }
 
@@ -93,6 +96,7 @@ export class QueryRenderer {
  * The generation of HTML to render task lines is done by {@link QueryResultsRenderer}.
  */
 class QueryRenderChild extends MarkdownRenderChild {
+    public sectionLine: () => number | undefined = () => undefined;
     private readonly app: App;
     private readonly plugin: TasksPlugin;
     private readonly events: TasksEvents;
@@ -106,7 +110,10 @@ class QueryRenderChild extends MarkdownRenderChild {
 
     private readonly queryResultsRenderer: QueryResultsRenderer;
     private readonly debouncedRenderFn: Debouncer<[RenderParams], void>;
-    private isRendering: boolean = false;
+    private isRendering = false;
+    private pendingRender?: RenderParams;
+    private frame?: number;
+    private disposed = false;
 
     constructor({
         app,
@@ -143,6 +150,7 @@ class QueryRenderChild extends MarkdownRenderChild {
                 allMarkdownFiles: () => this.app.vault.getMarkdownFiles(),
                 backlinksClickHandler: createBacklinksClickHandler(this.app),
                 backlinksMousedownHandler: createBacklinksMousedownHandler(this.app),
+                openTaskSource: (task, file) => openQueryTaskSource(this.app, task, file),
                 editTaskPencilClickHandler: createEditTaskPencilClickHandler(
                     this.app,
                     async () => await this.plugin.saveSettings(),
@@ -257,6 +265,9 @@ class QueryRenderChild extends MarkdownRenderChild {
             window.clearTimeout(this.queryReloadTimeout);
         }
 
+        this.disposed = true;
+        this.pendingRender = undefined;
+        if (this.frame !== undefined) window.cancelAnimationFrame(this.frame);
         // Cancel any pending debounced renders
         this.debouncedRenderFn.cancel();
 
@@ -295,55 +306,52 @@ class QueryRenderChild extends MarkdownRenderChild {
         this.debouncedRenderFn(params);
     }
 
-    private async render({ tasks, state }: RenderParams) {
-        // We got here because the Cache reported a change in at least one task in the vault.
-        // So note that any results we have already drawn are now out-of-date:
+    private async render(params: RenderParams): Promise<void> {
+        if (this.disposed) return;
         this.isCacheChangedSinceLastRedraw = true;
+        this.pendingRender = params;
+        this.scheduleFrame();
+    }
 
-        window.requestAnimationFrame(async () => {
-            if (this.isRendering) {
-                return;
-            }
-            this.isRendering = true;
-
-            // We have to wrap the rendering inside requestAnimationFrame() to ensure
-            // that we get correct values for isConnected and isShown().
-            if (!this.containerEl.isConnected) {
-                // Example reasons why we might not be "connected":
-                // - This Tasks query block is contained within another plugin's code block,
-                //   such as a Tabs plugin. The file is closed and that plugin has not correctly
-                //   tidied up, so we have not been deleted.
-                this.queryResultsRenderer.query.debug(
-                    '[render] Ignoring redraw request, as code block is not connected.',
-                );
-                this.isRendering = false;
-                return;
-            }
-
-            if (!this.containerEl.isShown()) {
-                // Example reasons why we might not be "shown":
-                // - We are in a collapsed callout.
-                // - We are in a note which is obscured by another note.
-                // - We are in a Tabs plugin, in a tab which is not at the front.
-                // - The user has not yet scrolled to this code block's position in the file.
-                this.queryResultsRenderer.query.debug('[render] Ignoring redraw request, as code block is not shown.');
-                this.isRendering = false;
-                return;
-            }
-
-            await this.renderResults(state, tasks);
-
-            // Our results are now up-to-date:
-            this.isCacheChangedSinceLastRedraw = false;
-            this.isRendering = false;
+    private scheduleFrame() {
+        if (this.disposed || this.isRendering || this.frame !== undefined || !this.pendingRender) return;
+        this.frame = window.requestAnimationFrame(() => {
+            this.frame = undefined;
+            void this.flushRender();
         });
     }
 
-    private async renderResults(state: State, tasks: Task[]) {
-        const content = this.containerEl.createDiv();
-        await this.queryResultsRenderer.render(state, tasks, content);
-
-        this.containerEl.firstChild?.replaceWith(content);
+    private async flushRender() {
+        const params = this.pendingRender;
+        this.pendingRender = undefined;
+        // Leave hidden content marked dirty: the visibility observer fetches a fresh snapshot.
+        if (!params || this.disposed || !this.containerEl.isConnected || !this.containerEl.isShown()) return;
+        this.isRendering = true;
+        let content: HTMLDivElement | undefined;
+        try {
+            content = this.containerEl.createDiv();
+            await this.queryResultsRenderer.render(params.state, params.tasks, content);
+            if (this.disposed || this.pendingRender) {
+                content.remove();
+                return;
+            }
+            addBuilderToResults(
+                this.plugin,
+                content,
+                this.queryResultsRenderer.filePath,
+                this.queryResultsRenderer.source,
+                this.sectionLine,
+            );
+            this.containerEl.firstChild?.replaceWith(content);
+            this.isCacheChangedSinceLastRedraw = false;
+        } catch (error) {
+            content?.remove();
+            console.error('Tasks: Could not render query results.', error);
+        } finally {
+            // Coalesce updates arriving during asynchronous Markdown rendering into one frame.
+            this.isRendering = false;
+            this.scheduleFrame();
+        }
     }
 
     private rereadQueryFromFile() {
@@ -360,6 +368,7 @@ function createEditTaskPencilClickHandler(app: App, onSaveSettings: () => Promis
         const onSubmit = async (updatedTasks: Task[]): Promise<void> => {
             await replaceTaskWithTasks({
                 originalTask: task,
+                strict: true,
                 newTasks: DateFallback.removeInferredStatusIfNeeded(task, updatedTasks),
             });
         };
@@ -390,6 +399,26 @@ function createBacklinksClickHandler(app: App): BacklinksEventHandler {
             await leaf.openFile(file, { eState: { line } });
         }
     };
+}
+
+export async function openQueryTaskSource(app: App, task: Task, file: TFile): Promise<void> {
+    try {
+        if (app.vault.getFileByPath(file.path) !== file) {
+            new Notice(i18n.t('query.toolbar.openSourceFailed'));
+            return;
+        }
+        const line = file.path === task.path ? await getUnambiguousTaskSourceLine(task, app.vault, file) : undefined;
+        if (app.vault.getFileByPath(file.path) !== file) {
+            new Notice(i18n.t('query.toolbar.openSourceFailed'));
+            return;
+        }
+        const state = line === undefined ? { active: true } : { active: true, eState: { line } };
+        await app.workspace.getLeaf('tab').openFile(file, state);
+        if (line === undefined) new Notice(i18n.t('query.toolbar.sourceLineUncertain'));
+    } catch (error) {
+        console.error('Tasks: Could not open query task source.', error);
+        new Notice(i18n.t('query.toolbar.openSourceFailed'));
+    }
 }
 
 function createBacklinksMousedownHandler(app: App): BacklinksEventHandler {

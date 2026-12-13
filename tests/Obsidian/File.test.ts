@@ -106,3 +106,61 @@ describe('replaceTaskWithTasks', () => {
 
     // --------------------------------------------------------------------------------
 });
+
+describe('locating a task from a stale query', () => {
+    const originalMarkdown = '- [ ] #task Original';
+    const original = {
+        originalMarkdown,
+        taskLocation: { lineNumber: 1, sectionStart: 0, sectionIndex: 0, path: 'Source.md', precedingHeader: null },
+    };
+    const indexedTask = (line: number) => {
+        const location = { line, col: 0, offset: 0 };
+        return { task: ' ', position: { start: location, end: location } };
+    };
+
+    it('leaves a fenced example alone after the real task text changed', () => {
+        const lines = ['# Title', '- [ ] #task Changed', '```md', originalMarkdown, '```'];
+        expect(findLineNumberOfTaskToToggle(original, lines, [indexedTask(1)], vi.fn())).toBeUndefined();
+    });
+
+    it('finds a uniquely indexed moved task even alongside an identical fenced example', () => {
+        const lines = ['```md', originalMarkdown, '```', originalMarkdown];
+        expect(findLineNumberOfTaskToToggle(original, lines, [indexedTask(3)], vi.fn())).toBe(3);
+    });
+
+    it('rejects a moved task with two indistinguishable indexed matches', () => {
+        const lines = ['# Title', 'Inserted', originalMarkdown, originalMarkdown];
+        expect(
+            findLineNumberOfTaskToToggle(original, lines, [indexedTask(2), indexedTask(3)], vi.fn()),
+        ).toBeUndefined();
+    });
+
+    it.each(['~~~js', '> \x60\x60\x60md', '%%', '<!--', '---'])('vetoes stale metadata in %s', (opening) => {
+        expect(
+            findLineNumberOfTaskToToggle(original, [opening, originalMarkdown], [indexedTask(1)], vi.fn()),
+        ).toBeUndefined();
+    });
+
+    it('rejects a duplicate on the original line even if metadata only contains one copy', () => {
+        expect(
+            findLineNumberOfTaskToToggle(
+                original,
+                ['# Heading', originalMarkdown, originalMarkdown],
+                [indexedTask(1)],
+                vi.fn(),
+            ),
+        ).toBeUndefined();
+    });
+
+    it('accepts a nested Markdown task next to a comment example', () => {
+        const nested = '    ' + originalMarkdown;
+        expect(
+            findLineNumberOfTaskToToggle(
+                { ...original, originalMarkdown: nested },
+                ['<!--', nested, '-->', '- [ ] Parent', nested],
+                [indexedTask(4)],
+                vi.fn(),
+            ),
+        ).toBe(4);
+    });
+});

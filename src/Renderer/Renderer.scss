@@ -16,7 +16,9 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--size-4-1);
+    gap: 6px;
+    margin-block: 0.5rem;
+    font-family: var(--font-interface);
 
     label {
         position: relative;
@@ -28,37 +30,89 @@
         input {
             width: 100%;
             min-width: 0;
-            min-height: 32px;
-            padding-inline-start: var(--size-4-6);
+            min-height: 36px;
+            padding-inline-start: 2rem;
+            border: 1px solid var(--background-modifier-border);
+            border-radius: 8px;
+            background: var(--background-primary);
+            box-shadow: none;
+            font-size: var(--font-ui-small);
         }
 
         svg {
             position: absolute;
-            inset-inline-start: var(--size-4-2);
+            inset-inline-start: 10px;
+            color: var(--text-muted);
             pointer-events: none;
         }
     }
-}
 
-.plugin-tasks-toolbar-clear-filter,
-.plugin-tasks-toolbar-copy-results {
-    min-width: 32px;
-    min-height: 32px;
-}
+    button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 36px;
+        min-width: 36px;
+        max-width: 100%;
+        height: auto;
+        padding: 6px 10px;
+        border: 1px solid var(--background-modifier-border);
+        border-radius: 8px;
+        background: var(--background-primary);
+        color: var(--text-normal);
+        box-shadow: none;
+        font-size: var(--font-ui-small);
+        line-height: 1.3;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        cursor: pointer;
 
-.plugin-tasks-toolbar-clear-filter[hidden] {
-    display: none;
+        &:hover {
+            background: var(--background-modifier-hover);
+            box-shadow: none;
+        }
+
+        &[hidden] {
+            display: none;
+        }
+    }
+
+    .plugin-tasks-toolbar-clear-filter {
+        padding: 5px;
+        border-color: transparent;
+        color: var(--text-muted);
+    }
+
+    .plugin-tasks-toolbar-scope {
+        order: 2;
+        color: var(--text-accent);
+        border-color: transparent;
+    }
+
+    svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+    }
+
+    :is(input, button):focus-visible {
+        outline: 2px solid var(--interactive-accent);
+        outline-offset: 2px;
+    }
 }
 
 .plugin-tasks-toolbar-filter-status {
     order: 1;
-    flex-basis: 100%;
+    flex: 1 1 18rem;
+    min-width: 0;
+    line-height: 1.45;
     color: var(--text-muted);
     font-size: var(--font-ui-small);
     overflow-wrap: anywhere;
 
     &:empty {
-        position: absolute;
+        display: none;
     }
 
     &[role='alert'] {
@@ -80,14 +134,19 @@
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.15em;
-    max-width: 100%;
+    margin-inline-start: 0.5em;
+    gap: 4px;
+    max-width: calc(100% - 0.5em);
+    font-family: var(--font-interface);
+    font-size: var(--font-ui-small);
     vertical-align: middle;
 }
 
 .tasks-backlink {
     min-width: 0;
     max-width: 100%;
+    margin-inline-end: 0.2em;
+    color: var(--text-muted);
     overflow-wrap: anywhere;
 }
 
@@ -135,54 +194,62 @@
     -webkit-touch-callout: none;
 }
 
-/* Edit and postpone */
-.tasks-edit,
-.tasks-postpone,
-.tasks-add-update {
-    display: inline-flex;
-    flex: 0 0 2.75rem;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    width: 2.75rem;
-    min-height: 2.75rem;
-    vertical-align: middle;
-    margin: 0 0.1em;
-    padding: 0.3em;
-    cursor: pointer;
-    font-family: var(--font-interface);
-    color: var(--text-accent);
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
-}
+/* Use the same quiet action row in regular lists and columns. */
+.task-extras {
+    > a[role='button'],
+    .tasks-backlink .internal-link-short-mode {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        box-sizing: border-box;
+        min-height: 32px;
+        min-width: 32px;
+        max-width: 100%;
+        padding: 5px 8px;
+        border: 1px solid transparent;
+        border-radius: 7px;
+        background: var(--background-secondary);
+        box-shadow: none;
+        color: var(--text-normal);
+        font-size: var(--font-ui-smaller);
+        font-weight: var(--font-medium);
+        line-height: 1.3;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+        user-select: none;
+        -webkit-touch-callout: none;
 
-a.tasks-edit,
-a.tasks-postpone,
-a.tasks-add-update {
-    text-decoration: none;
-}
+        svg {
+            flex-shrink: 0;
+            width: 15px;
+            height: 15px;
+            color: var(--text-muted);
+        }
 
-.tasks-edit:focus-visible,
-.tasks-postpone:focus-visible,
-.tasks-add-update:focus-visible,
-.tasks-backlink .internal-link-short-mode:focus-visible {
-    outline: 2px solid var(--interactive-accent);
-    outline-offset: 2px;
-    border-radius: var(--radius-s);
-}
+        &:hover {
+            background: var(--background-modifier-hover);
+            border-color: var(--background-modifier-border);
+            color: var(--text-normal);
+            text-decoration: none;
+        }
 
-.tasks-edit::after {
-    content: '📝';
-}
+        &:active {
+            background: var(--background-modifier-active-hover);
+        }
+    }
 
-.tasks-postpone::after {
-    content: '⏩';
-}
+    .tasks-backlink .internal-link-short-mode {
+        color: var(--text-accent);
+        background: transparent;
+    }
 
-.tasks-add-update svg {
-    width: 1.25em;
-    height: 1.25em;
+    a:focus-visible {
+        outline: 2px solid var(--interactive-accent);
+        outline-offset: 2px;
+        border-radius: 7px;
+    }
 }
 
 .tasks-backlink .internal-link-short-mode {
@@ -253,4 +320,76 @@ a.tasks-add-update {
    https://github.com/obsidian-tasks-group/obsidian-tasks/issues/2073 */
 .task-list-item .task-block-link {
     display: none;
+}
+
+.plugin-tasks-query-result {
+    container: task-rows / inline-size;
+}
+
+.task-extras > a.tasks-more-actions:not(.tasks-more-with-board) {
+    display: none;
+}
+
+/* Let the source and actions wrap together on plain, wide list rows.
+   Keep the host layout for nested lists and tables. */
+@container task-rows (min-width: 35rem) {
+    ul.plugin-tasks-query-result
+        > li.plugin-tasks-list-item:has(> .task-extras > .tasks-edit):not(:has(ul, ol, table)):not(:where(table *)) {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+
+        > .task-list-item-checkbox {
+            flex: none;
+        }
+
+        > .tasks-list-text {
+            min-width: 0;
+            max-width: 100%;
+            overflow-wrap: anywhere;
+        }
+
+        > .task-extras {
+            flex: 1 1 auto;
+            min-width: 0;
+            justify-content: flex-end;
+
+            > .tasks-backlink {
+                margin-inline-end: auto;
+            }
+
+            > .tasks-edit {
+                margin-inline-start: auto;
+            }
+        }
+    }
+}
+
+@container task-rows (max-width: 34rem) {
+    .task-extras > a.tasks-add-update,
+    .task-extras > a.tasks-postpone {
+        display: none;
+    }
+
+    .task-extras > a.tasks-more-actions:not(.tasks-more-with-board) {
+        display: inline-flex;
+    }
+}
+
+.plugin-tasks-toolbar ~ .task-count,
+.plugin-tasks-query-result ~ .task-count {
+    color: var(--text-muted);
+    font: var(--font-ui-small) var(--font-interface);
+    font-variant-numeric: tabular-nums;
+    margin-block: 0.5rem;
+}
+
+@media (pointer: coarse) {
+    .plugin-tasks-toolbar button,
+    .plugin-tasks-toolbar label input,
+    .task-extras > a[role='button'],
+    .task-extras .tasks-backlink .internal-link-short-mode {
+        min-height: 44px;
+        min-width: 44px;
+    }
 }

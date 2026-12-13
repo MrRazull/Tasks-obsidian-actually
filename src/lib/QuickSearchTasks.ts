@@ -60,6 +60,7 @@ export class QuickSearchTaskSearch {
     private previousQuery = '';
     private previousScopeKey = '';
     private previousMatches: Task[] = [];
+    private previousInfo?: SearchInfo;
 
     public search(tasks: readonly Task[], query: string): QuickSearchSearchResult {
         const settings = getSettings();
@@ -95,7 +96,10 @@ export class QuickSearchTaskSearch {
             lowerCaseQuery.startsWith(this.previousQuery);
         const candidates = canReusePreviousMatches ? this.previousMatches : tasks;
         const matchDescription = createDescriptionMatcher(query, fuzzyMatching);
-        const searchInfo = new SearchInfo(undefined, tasks as Task[]);
+        const searchInfo =
+            canReusePreviousMatches && this.previousInfo
+                ? this.previousInfo
+                : new SearchInfo(undefined, tasks as Task[]);
         const matches = findTaskMatches(
             candidates,
             searchInfo,
@@ -107,6 +111,7 @@ export class QuickSearchTaskSearch {
 
         if (!fuzzyMatching) {
             this.previousTasks = tasks;
+            this.previousInfo = searchInfo;
             this.previousQuery = lowerCaseQuery;
             this.previousScopeKey = scopeKey;
             this.previousMatches = matches.map((match) => match.task);
@@ -123,6 +128,7 @@ export class QuickSearchTaskSearch {
 
     private reset(): void {
         this.previousTasks = undefined;
+        this.previousInfo = undefined;
         this.previousQuery = '';
         this.previousScopeKey = '';
         this.previousMatches = [];
@@ -211,8 +217,18 @@ function findTaskMatches(
 function sortTaskMatches(matches: ScoredTaskMatch[], searchInfo: SearchInfo): ScoredTaskMatch[] {
     // Keep the existing ordering: fuzzy score first, then description, then the default Tasks order.
     // Combining those comparisons avoids sorting once to build an order map and then sorting again by score.
+    const keys = new Map<Task, string>();
+    const key = (task: Task) => {
+        let value = keys.get(task);
+        if (value === undefined) {
+            value = DescriptionField.cleanDescription(task.description);
+            keys.set(task, value);
+        }
+        return value;
+    };
+    const collator = new Intl.Collator(undefined, { numeric: true });
     const comparators = [
-        new DescriptionField().comparator(),
+        (a: Task, b: Task) => collator.compare(key(a), key(b)),
         ...Sort.defaultSorters().map((sorter) => sorter.comparator),
     ];
     return matches.sort((a, b) => {

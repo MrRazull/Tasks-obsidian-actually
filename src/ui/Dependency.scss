@@ -7,26 +7,33 @@
 }
 .task-dependency {
     display: inline-flex;
-    background-color: var(--interactive-normal);
-    box-shadow: var(--input-shadow);
-    border-radius: 28px;
-    padding: 4px 4px 4px 8px;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+    background-color: var(--background-secondary);
+    border-radius: 8px;
+    padding: 2px 2px 2px 8px;
 }
 
 .task-dependency-name {
     font-size: var(--font-ui-small);
-    max-width: 160px;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .task-dependency-delete {
     padding: 3px;
+    min-width: 24px;
+    min-height: 24px;
+    flex-shrink: 0;
+    max-width: 50%;
     cursor: pointer;
     height: inherit;
     box-shadow: none !important;
-    border-radius: 50%;
+    border-radius: 7px;
 }
 
 .task-dependency-dropdown {
@@ -47,12 +54,13 @@
 }
 
 .task-dependency-dropdown li {
-    padding: 5px;
+    padding: 8px;
     margin: 2px;
     border-radius: 6px;
     cursor: pointer;
     display: flex;
-    justify-content: space-between
+    justify-content: space-between;
+    gap: var(--size-4-1);
 }
 .task-dependency-dropdown li .dependency-name {
     overflow: hidden;
@@ -74,7 +82,17 @@
     text-overflow: ellipsis;
     font-style: italic;
     text-align: right;
-    color: var(--italic-color)
+    color: var(--italic-color);
+}
+
+// Keep the full name and source available to keyboard and touch users.
+.task-dependency-dropdown li.selected {
+    .dependency-name,
+    .dependency-name-shared,
+    .dependency-path {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
 }
 
 .task-dependency-dropdown li.selected {

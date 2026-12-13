@@ -1,15 +1,99 @@
 .tasks-quick-search-modal-container {
-    .prompt-input {
-        // Keep text clear of both the options button and SuggestModal's clear button.
-        padding-inline-end: calc(var(--size-4-16) + var(--size-4-4));
+    container: quick-picker / inline-size;
+
+    .tasks-quick-search-footer {
+        display: flex;
+        flex-wrap: wrap;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 8px 12px;
+        padding: 10px 14px;
+        border-top: 1px solid var(--background-modifier-border);
+        font-size: var(--font-ui-smaller);
+        color: var(--text-muted);
     }
 
-    button.modal-close-button.mod-raised.tasks-quick-search-options-button {
-        // Keep the options control beside the built-in clear button. The extra
-        // selector weight overrides Obsidian's close-button inset rule.
-        top: 50%;
-        inset-inline-end: var(--size-4-12);
-        transform: translateY(-50%);
+    .tasks-quick-search-hints {
+        display: flex;
+        flex: 1 1 12rem;
+        flex-wrap: wrap;
+        min-width: 0;
+        gap: 4px 12px;
+        overflow-wrap: anywhere;
+    }
+
+    .tasks-quick-search-count {
+        color: var(--text-normal);
+        font-weight: var(--font-medium);
+        font-variant-numeric: tabular-nums;
+
+        &:empty {
+            display: none;
+        }
+    }
+
+    .tasks-quick-search-footer button,
+    .tasks-quick-search-result-actions button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        height: auto;
+        min-height: 34px;
+        min-width: 34px;
+        max-width: 100%;
+        padding: 5px 8px;
+        border: 1px solid var(--background-modifier-border);
+        border-radius: 8px;
+        box-shadow: none;
+        background: var(--background-primary);
+        color: var(--text-normal);
+        font-size: var(--font-ui-smaller);
+        line-height: 1.35;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+
+        svg {
+            width: 15px;
+            height: 15px;
+            flex-shrink: 0;
+            color: var(--text-muted);
+        }
+
+        &:hover {
+            background: var(--background-modifier-hover);
+            box-shadow: none;
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--interactive-accent);
+            outline-offset: 2px;
+        }
+
+        &:disabled {
+            cursor: progress;
+            opacity: 0.6;
+        }
+    }
+
+    .tasks-quick-search-result-actions button {
+        border-color: transparent;
+        background: transparent;
+        color: var(--text-muted);
+
+        &:is(:hover, :focus-visible) {
+            color: var(--text-normal);
+            background: var(--background-modifier-hover);
+        }
+    }
+
+    .tasks-quick-search-result:is(.is-selected, :focus-within) .tasks-quick-search-result-actions button {
+        color: var(--text-normal);
+
+        svg {
+            color: var(--text-accent);
+        }
     }
 
     .tasks-quick-search-status {
@@ -25,29 +109,53 @@
 
 .tasks-quick-search-result {
     display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto;
-    column-gap: var(--size-2-2);
+    grid-template-columns: fit-content(20%) minmax(0, 1fr) fit-content(48%);
+    align-items: start;
+    row-gap: 4px;
+    padding: 10px;
+    border-radius: 8px;
+    column-gap: 10px;
     min-width: 0;
 
-    .tasks-quick-search-result-checkbox {
+    &:has(.tasks-quick-search-result-link-board) {
+        grid-template-columns: fit-content(20%) minmax(0, 1fr) fit-content(60%);
+    }
+
+    .tasks-quick-search-result-status {
+        grid-column: 1;
         grid-row: 1 / span 2;
         align-self: start;
-        margin-top: var(--size-2-1);
-        pointer-events: none;
+        padding: var(--size-2-1) var(--size-4-1);
+        border-radius: var(--radius-s);
+        background-color: var(--background-modifier-hover);
+        color: var(--text-normal);
+        font-size: var(--font-ui-smaller);
+        overflow-wrap: anywhere;
+
+        &.is-done {
+            color: var(--text-success);
+        }
     }
 
     .tasks-quick-search-result-description {
+        grid-column: 2 / -1;
+        grid-row: 1;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        min-width: 0;
         overflow: hidden;
         color: var(--text-normal);
         font-weight: var(--font-semibold, 600);
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        line-height: 1.4;
+        white-space: normal;
+        overflow-wrap: anywhere;
 
         > p {
-            overflow: hidden;
+            display: inline;
             margin: 0;
-            text-overflow: ellipsis;
-            white-space: nowrap;
+            white-space: normal;
+            overflow-wrap: anywhere;
         }
     }
 
@@ -65,8 +173,11 @@
     }
 
     .tasks-quick-search-result-location {
+        grid-row: 2;
+        grid-column: 2;
+        align-self: center;
+        min-width: 0;
         overflow: hidden;
-        margin-top: var(--size-2-1);
         color: var(--text-muted);
         font-size: var(--font-ui-smaller);
         text-overflow: ellipsis;
@@ -74,14 +185,13 @@
     }
 
     .tasks-quick-search-result-metadata {
-        grid-column: 3;
-        grid-row: 1;
-        align-self: center;
-        max-width: 16rem;
+        grid-column: 2 / -1;
+        grid-row: 3;
+        max-width: 100%;
         overflow: hidden;
         color: var(--text-muted);
         font-size: var(--font-ui-smaller);
-        text-align: end;
+        text-align: start;
         text-overflow: ellipsis;
         white-space: nowrap;
 
@@ -94,44 +204,62 @@
         grid-column: 3;
         grid-row: 2;
         display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        max-width: 100%;
         align-items: center;
         gap: var(--size-4-1);
         justify-self: end;
     }
 
-    .tasks-quick-search-result-edit,
-    .tasks-quick-search-result-update {
-        min-height: var(--input-height);
-        min-width: var(--input-height);
+    &:is(.is-selected, :focus-within) {
+        .tasks-quick-search-result-location,
+        .tasks-quick-search-result-metadata {
+            overflow-wrap: anywhere;
+            white-space: normal;
+        }
     }
 }
 
-@media (max-width: 799px) {
-    .tasks-quick-search-result {
-        grid-template-columns: auto minmax(0, 1fr);
+@container quick-picker (max-width: 40rem) {
+    .tasks-quick-search-result,
+    .tasks-quick-search-result:has(.tasks-quick-search-result-link-board) {
+        grid-template-columns: minmax(0, 1fr) fit-content(32%);
 
-        .tasks-quick-search-result-checkbox {
-            grid-row: 1 / span 5;
+        .tasks-quick-search-result-status {
+            grid-column: 2;
+            grid-row: 1;
+            justify-self: end;
         }
 
-        .tasks-quick-search-result-description,
-        .tasks-quick-search-result-location {
-            grid-column: 2;
+        .tasks-quick-search-result-description {
+            grid-column: 1;
         }
 
-        .tasks-quick-search-result-metadata {
-            grid-column: 2;
+        .tasks-quick-search-result-location,
+        .tasks-quick-search-result-metadata,
+        .tasks-quick-search-result-actions {
+            grid-column: 1 / -1;
             grid-row: auto;
-            max-width: none;
-            margin-top: var(--size-2-1);
+            justify-content: flex-start;
+            justify-self: start;
+            max-width: 100%;
             text-align: start;
         }
+    }
+}
 
-        .tasks-quick-search-result-actions {
-            grid-column: 2;
-            grid-row: auto;
-            justify-self: start;
-            margin-top: var(--size-2-1);
+@media (pointer: coarse) {
+    .tasks-quick-search-modal-container {
+        .tasks-quick-search-footer button,
+        .tasks-quick-search-result-actions button {
+            min-height: 44px;
+            min-width: 44px;
+        }
+
+        .tasks-quick-search-hint,
+        .tasks-quick-search-actions-hint {
+            display: none;
         }
     }
 }

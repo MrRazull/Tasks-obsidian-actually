@@ -1,4 +1,4 @@
-import { type App, Modal, Setting } from 'obsidian';
+import { type App, ButtonComponent, Modal, Notice, Setting } from 'obsidian';
 import type { QuickSearchSettings } from '../Config/Settings';
 import { i18n } from '../i18n/i18n';
 
@@ -68,12 +68,28 @@ export class QuickSearchOptionsModal extends Modal {
     }
 
     public onOpen(): void {
-        const { settings, onChange } = this.params;
+        const { settings } = this.params;
         this.titleEl.setText(i18n.t('quickSearch.optionsTitle'));
+        this.modalEl.addClass('tasks-search-preferences');
+        this.contentEl.createEl('p', { cls: 'setting-item-description', text: i18n.t('quickSearch.autoSave') });
+        const onChange = async (changes: Partial<QuickSearchSettings>) => {
+            try {
+                await this.params.onChange(changes);
+            } catch {
+                new Notice(i18n.t('quickSearch.optionsSaveFailed'));
+            }
+        };
 
         for (const option of quickSearchOptions(() => settings, onChange)) {
-            option.render(new Setting(this.contentEl).setName(option.name).setDesc(option.desc));
+            const setting = new Setting(this.contentEl).setName(option.name).setDesc(option.desc);
+            option.render(setting);
+            setting.controlEl.querySelector('select, .checkbox-container')?.setAttribute('aria-label', option.name);
         }
+        const buttons = this.contentEl.createDiv({ cls: 'modal-button-container' });
+        new ButtonComponent(buttons)
+            .setButtonText(i18n.t('quickSearch.closeOptions'))
+            .setCta()
+            .onClick(() => this.close());
     }
 
     public onClose(): void {

@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/svelte';
+import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import moment from 'moment/moment';
 import { i18n } from '../../src/i18n/i18n';
 import DateEditorWrapper from './DateEditorWrapper.svelte';
@@ -73,6 +73,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    cleanup();
     vi.useRealTimers();
 });
 

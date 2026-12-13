@@ -11,6 +11,11 @@ type PlainComparator = (a: Task, b: Task) => number;
 
 export class Sort {
     public static by(sorters: Sorter[], tasks: Task[], searchInfo: SearchInfo) {
+        return tasks.sort(this.comparator(sorters, searchInfo));
+    }
+
+    /** The same explicit and default ordering for full results and bounded previews. */
+    public static comparator(sorters: Sorter[], searchInfo: SearchInfo): PlainComparator {
         const defaultComparators: Comparator[] = this.defaultSorters().map((sorter) => sorter.comparator);
 
         const userComparators: Comparator[] = [];
@@ -19,7 +24,7 @@ export class Sort {
             userComparators.push(sorter.comparator);
         }
 
-        return tasks.sort(Sort.makeCompositeComparator([...userComparators, ...defaultComparators], searchInfo));
+        return Sort.makeCompositeComparator([...userComparators, ...defaultComparators], searchInfo);
     }
 
     public static defaultSorters() {

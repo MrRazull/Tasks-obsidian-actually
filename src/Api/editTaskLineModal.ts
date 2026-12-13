@@ -2,6 +2,7 @@ import type { App } from 'obsidian';
 import type { Task } from '../Task/Task';
 import { taskFromLine } from '../Commands/CreateOrEditTaskParser';
 import { TaskModal } from '../Obsidian/TaskModal';
+import { DateFallback } from '../DateTime/DateFallback';
 
 /**
  * Opens the Tasks UI and returns the Markdown string for the task entered.
@@ -21,7 +22,7 @@ export function editTaskLineModal(
     taskLine: string,
     allTasks: Task[],
     onSaveSettings: () => Promise<void>,
-    options: { allowDependencyEdits?: boolean } = {},
+    options: { allowDependencyEdits?: boolean; sourcePath?: string } = {},
 ): Promise<string> {
     let resolvePromise: (input: string) => void;
     const waitForClose = new Promise<string>((resolve, _) => {
@@ -29,7 +30,9 @@ export function editTaskLineModal(
     });
 
     const onSubmit = (updatedTasks: Task[]): void => {
-        const line = updatedTasks.map((task: Task) => task.toFileLineString()).join('\n');
+        const line = DateFallback.removeInferredStatusIfNeeded(task, updatedTasks)
+            .map((updated) => updated.toFileLineString())
+            .join('\n');
         resolvePromise(line);
     };
 
@@ -37,7 +40,7 @@ export function editTaskLineModal(
         resolvePromise('');
     };
 
-    const task = taskFromLine({ line: taskLine ?? '', path: '' });
+    const task = taskFromLine({ line: taskLine ?? '', path: options.sourcePath ?? '' });
     const taskModal = new TaskModal({
         app,
         task,

@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { i18n } from '../i18n/i18n';
+    import { standardStatusLabel } from '../Renderer/standardStatusLabel';
     import type { TasksDate } from '../DateTime/TasksDate';
     import type { Status } from '../Statuses/Status';
     import type { Task } from '../Task/Task';
@@ -58,7 +60,7 @@
     };
 </script>
 
-<label for="status" id="status">{@html labelContentWithAccessKey('Status', accesskey)}</label>
+<label for="status-type" id="status">{@html labelContentWithAccessKey(i18n.t('taskEditor.status'), accesskey)}</label>
 <!-- svelte-ignore a11y-accesskey -->
 <select
     bind:value={statusSymbol}
@@ -68,6 +70,6 @@
     {accesskey}
 >
     {#each statusOptions as status}
-        <option value={status.symbol}>{status.name} [{status.symbol}]</option>
+        <option value={status.symbol}>{standardStatusLabel(status)} [{status.symbol}]</option>
     {/each}
 </select>

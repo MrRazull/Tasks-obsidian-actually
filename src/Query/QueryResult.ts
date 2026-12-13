@@ -13,7 +13,12 @@ export class QueryResult {
     private _searchErrorMessage: string | undefined = undefined;
     private readonly _tasksFile: OptionalTasksFile;
 
-    constructor(groups: TaskGroups, totalTasksCountBeforeLimit: number, tasksFile: OptionalTasksFile) {
+    constructor(
+        groups: TaskGroups,
+        totalTasksCountBeforeLimit: number,
+        tasksFile: OptionalTasksFile,
+        public readonly beforeLimit?: { tasks: readonly Task[]; searchInfo: SearchInfo },
+    ) {
         this.taskGroups = groups;
         this.totalTasksCountBeforeLimit = totalTasksCountBeforeLimit;
         this._tasksFile = tasksFile;
@@ -99,18 +104,27 @@ export class QueryResult {
      *
      * @param filter
      */
-    public applyFilter(filter: Filter): QueryResult {
+    public applyFilter(filter: Filter, includeBeforeLimit = false): QueryResult {
         if (this._searchErrorMessage) {
             return QueryResult.fromError(this._searchErrorMessage);
         }
 
+        if (includeBeforeLimit && this.beforeLimit) {
+            const { tasks, searchInfo } = this.beforeLimit;
+            const matched = tasks.filter((task) => filter.filterFunction(task, searchInfo));
+            return new QueryResult(
+                new TaskGroups(this.taskGroups.groupers, matched, searchInfo),
+                tasks.length,
+                this._tasksFile,
+            );
+        }
         const queryResultTasks = this.taskGroups.groups.flatMap((group) => group.tasks);
         const searchInfo = new SearchInfo(this._tasksFile, queryResultTasks);
         const filterFunction = (task: Task) => filter.filterFunction(task, searchInfo);
         const filteredTasks = [...new Set(queryResultTasks.filter(filterFunction))];
 
         return new QueryResult(
-            new TaskGroups(this.taskGroups.groupers, filteredTasks, searchInfo),
+            new TaskGroups(this.taskGroups.groupers, filteredTasks, searchInfo, this.taskGroups.groups),
             this.totalTasksCountBeforeLimit,
             this._tasksFile,
         );

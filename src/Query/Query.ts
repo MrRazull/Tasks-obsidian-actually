@@ -373,7 +373,11 @@ ${statement.explainStatement('    ')}
             possiblyBrokenStatement = undefined;
 
             const { debugSettings } = getSettings();
-            const tasksSorted = debugSettings.ignoreSortInstructions ? tasks : Sort.by(this.sorting, tasks, searchInfo);
+            // Array.sort mutates its input. A filter already returned a private array,
+            // but an unfiltered query may still be holding the shared cache snapshot.
+            const tasksSorted = debugSettings.ignoreSortInstructions
+                ? tasks
+                : Sort.by(this.sorting, this.filters.length ? tasks : [...tasks], searchInfo);
             const tasksSortedLimited = tasksSorted.slice(0, this.limit);
 
             // If we are in the 'columns' view, use its grouper as our first grouper
@@ -387,7 +391,13 @@ ${statement.explainStatement('    ')}
                 taskGroups.applyTaskLimit(this._taskGroupLimit);
             }
 
-            return new QueryResult(taskGroups, tasksSorted.length, this.tasksFile);
+            // Keep the post-query ordering only when the toolbar can expand a limit.
+            // Never rerun global/user filters or scripts to search beyond a display limit.
+            const beforeLimit =
+                !this.queryLayoutOptions.hideToolbar && taskGroups.totalTasksCount() < tasksSorted.length
+                    ? { tasks: tasksSorted, searchInfo }
+                    : undefined;
+            return new QueryResult(taskGroups, tasksSorted.length, this.tasksFile, beforeLimit);
         } catch (e) {
             const description = 'Search failed';
             let message = errorMessageForException(description, e);

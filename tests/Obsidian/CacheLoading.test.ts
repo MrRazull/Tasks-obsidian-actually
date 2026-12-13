@@ -94,6 +94,26 @@ function createCacheEnvironment({
 }
 
 describe('Cache loading', () => {
+    it('reuses unchanged snapshots and invalidates only when the last task in a file disappears', async () => {
+        const files = [createTFile('a.md'), createTFile('b.md')];
+        const cachedRead = vi.fn<(file: TFile) => Promise<string>>(async () => taskData.fileContents);
+        let empty = false;
+        const { cache, runLayoutReady, runFileChanged } = createCacheEnvironment({
+            files,
+            cachedRead,
+            getFileCache: (file) => (empty && file.path === 'a.md' ? {} : taskData.cachedMetadata),
+        });
+        await runLayoutReady();
+        const snapshot = cache.getTasks();
+        expect(snapshot).toHaveLength(2);
+        await runFileChanged(files[0]);
+        expect(cache.getTasks()).toBe(snapshot);
+        empty = true;
+        await runFileChanged(files[0]);
+        expect(cache.getTasks()).toEqual([snapshot.find((task) => task.path === 'b.md')]);
+        expect(snapshot).toHaveLength(2);
+    });
+
     it('should limit how many files are indexed concurrently', async () => {
         const files = Array.from({ length: 12 }, (_value, index) => createTFile(`${index}.md`));
         let activeReads = 0;

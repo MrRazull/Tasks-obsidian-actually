@@ -1,51 +1,110 @@
-.tasks-options-modal-container {
+.modal.tasks-options-modal-container {
+    --dialog-width: 494px;
+
     padding-bottom: 0;
-    width: fit-content;
+    width: min(494px, 94vw);
 
     .modal-title {
-        margin-right: var(--size-4-6);
+        margin-inline-end: var(--size-4-8);
     }
-}
 
-.is-mobile {
-    .tasks-options-modal-container {
-        .modal-title {
-            margin-right: var(--size-4-12);
-        }
+    .modal-content {
+        container-type: inline-size;
+        scroll-padding-bottom: 76px;
     }
 }
 
 .tasks-options-modal {
-    padding: 0;
+    .tasks-options-help {
+        font-size: var(--font-ui-small);
+        color: var(--text-muted);
+        margin: 0 0 12px;
+        line-height: 1.45;
+    }
 
     .tasks-options-modal-checkboxes {
-        display: flex;
-        flex-direction: column;
+        display: grid;
+        gap: 12px;
+
+        fieldset {
+            display: flex;
+            flex-wrap: wrap;
+            border: 0;
+            min-width: 0;
+            padding: 0;
+            margin: 0;
+            gap: 4px;
+        }
+
+        legend {
+            font-size: var(--font-ui-small);
+            font-weight: var(--font-semibold);
+            margin-bottom: 4px;
+            padding: 0;
+        }
 
         label {
-            padding: 4px;
-            border-radius: 4px;
-
             display: flex;
-            gap: 8px;
+            flex: 1 1 120px;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 8px;
+            min-height: 36px;
+            min-width: 0;
+            background: var(--background-secondary);
+            border-radius: var(--radius-s);
+            font-size: var(--font-ui-small);
+            line-height: 1.35;
+            cursor: var(--cursor);
+        }
 
-            input[type="checkbox"] {
-                margin: 0;
+        label:hover {
+            background: var(--background-modifier-hover);
+        }
+
+        label:has(input:focus-visible) {
+            box-shadow: inset 0 0 0 2px var(--interactive-accent);
+        }
+
+        input[type='checkbox'] {
+            margin: 0;
+            flex: 0 0 auto;
+        }
+
+        @container (max-width: 405px) {
+            fieldset:has(#tasks-visible-before_this) label {
+                flex-basis: 100%;
             }
         }
 
-        hr {
-            margin: 2px 0;
+        @container (max-width: 275px) {
+            label {
+                flex-basis: 100%;
+            }
         }
+    }
+
+    .tasks-options-error {
+        color: var(--text-error);
+        font-size: var(--font-ui-small);
     }
 
     .tasks-options-modal-footer {
         position: sticky;
         bottom: 0;
-
+        z-index: 1;
+        background: var(--modal-background, var(--background-primary));
         display: flex;
+        flex-wrap: wrap;
         justify-content: flex-end;
-        gap: 0.5em;
-        padding: 16px 0;
+        gap: 8px;
+        margin-top: 12px;
+        padding: 12px 0 14px;
+        border-top: 1px solid var(--background-modifier-border);
+
+        button {
+            min-height: 34px;
+            padding-inline: 16px;
+        }
     }
 }

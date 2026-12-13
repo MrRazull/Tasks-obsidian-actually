@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { onMount } from 'svelte';
+    import { onMount, tick } from 'svelte';
+    import type { TaskLineChange } from '../Obsidian/TaskLineChanges';
     import { defaultEditModalShowSettings } from '../Config/EditModalShowSettings';
     import type { EditModalShowSettings } from '../Config/EditModalShowSettings';
 
@@ -12,14 +13,20 @@
     import DateEditor from './DateEditor.svelte';
     import Dependency from './Dependency.svelte';
     import { EditableTask } from './EditableTask';
-    import { focusOnceClearOfKeyboard, labelContentWithAccessKey } from './EditTaskHelpers';
+    import { accessKeyHints, focusOnceClearOfKeyboard, labelContentWithAccessKey } from './EditTaskHelpers';
     import PriorityEditor from './PriorityEditor.svelte';
     import RecurrenceEditor from './RecurrenceEditor.svelte';
     import StatusEditor from './StatusEditor.svelte';
 
     // These exported variables are passed in as props by TaskModal.onOpen():
     export let task: Task;
-    export let onSubmit: (updatedTasks: Task[]) => void | Promise<void>;
+    export let previewDependencies = false;
+    export let configureFields: (() => void) | undefined = undefined;
+    export let onSubmit: (updatedTasks: Task[], links?: TaskLineChange[]) => void | false | Promise<void | false>;
+    export let openConflictSource: (() => Promise<void>) | undefined = undefined;
+    export let compareSource: (() => { original: string; current: string | undefined }) | undefined = undefined;
+    export let saveLinks: ((changes: TaskLineChange[]) => Promise<() => Promise<void>>) | undefined = undefined;
+    export let canSubmit: (() => boolean) | undefined = undefined;
     export let statusOptions: Status[];
     export let allTasks: Task[];
     export let allowDependencyEdits: boolean = true;
@@ -54,7 +61,15 @@
     let withAccessKeys: boolean = true;
     let formIsValid: boolean = true;
     let additionalFieldsOpen = false;
+    let linksOpen = false;
+    let historyOpen = false;
     let isSubmitting = false;
+    let sourceConflict = false;
+    let conflictInfo: { original: string; current: string | undefined } | undefined;
+    let conflictPanel: HTMLElement;
+    let saveError = '';
+    let manualReview = '';
+    let recoveryFeedback = '';
 
     let mountComplete = false;
 
@@ -63,12 +78,7 @@
             shown.priority && current.priority !== 'none',
             shown.recurrence && current.recurrenceRule.trim() !== '',
             shown.start && current.startDate.trim() !== '',
-            allowDependencyEdits && shown.before_this && current.blockedBy.length > 0,
-            allowDependencyEdits && shown.after_this && current.blocking.length > 0,
             shown.status && current.status.type !== StatusType.TODO,
-            shown.created && current.createdDate.trim() !== '',
-            shown.done && current.doneDate.trim() !== '',
-            shown.cancelled && current.cancelledDate.trim() !== '',
         ].filter(Boolean).length;
 
     $: accesskey = (key: string) => (withAccessKeys ? key : null);
@@ -87,37 +97,46 @@
     $: populatedOptionalFieldCount = countPopulatedOptionalFields(isShownInEditModal, editableTask);
     $: hasOptionalFields =
         isShownInEditModal.priority ||
-        isShownInEditModal.recurrence ||
-        isShownInEditModal.start ||
-        (allowDependencyEdits && (isShownInEditModal.before_this || isShownInEditModal.after_this)) ||
         isShownInEditModal.status ||
-        isShownInEditModal.created ||
-        isShownInEditModal.done ||
-        isShownInEditModal.cancelled;
+        isShownInEditModal.recurrence ||
+        isShownInEditModal.start;
+    $: hasLinks = allowDependencyEdits && (isShownInEditModal.before_this || isShownInEditModal.after_this);
+    $: linkCount =
+        (isShownInEditModal.before_this ? editableTask.blockedBy.length : 0) +
+        (isShownInEditModal.after_this ? editableTask.blocking.length : 0);
+    $: hasHistory = isShownInEditModal.created || isShownInEditModal.done || isShownInEditModal.cancelled;
     $: hasInvalidAdditionalField =
-        (isShownInEditModal.recurrence && !isRecurrenceValid) ||
-        (isShownInEditModal.start && !isStartDateValid) ||
+        (isShownInEditModal.recurrence && !isRecurrenceValid) || (isShownInEditModal.start && !isStartDateValid);
+    $: historyInvalid =
         (isShownInEditModal.created && !isCreatedDateValid) ||
         (isShownInEditModal.done && !isDoneDateValid) ||
         (isShownInEditModal.cancelled && !isCancelledDateValid);
+    $: historyUpdated =
+        (isShownInEditModal.done && !!editableTask.doneDate) ||
+        (isShownInEditModal.cancelled && !!editableTask.cancelledDate);
+    $: if (hasInvalidAdditionalField) additionalFieldsOpen = true;
+    $: if (historyInvalid || historyUpdated) historyOpen = true;
 
-    // If a hidden-in-the-disclosure field is invalid, reveal it so Apply cannot
-    // be disabled with no visible explanation or way to correct the value.
-    $: if (hasInvalidAdditionalField) {
-        additionalFieldsOpen = true;
+    // Keep controls mounted when collapsed. They retain drafts and validation, even
+    // when the user has folded the section containing the first invalid field.
+    async function focusFirstError() {
+        const input = descriptionInput.form?.querySelector<HTMLElement>('[aria-invalid="true"]');
+        if (!input) return;
+        const section = input.closest('details');
+        if (section) section.open = true;
+        await tick();
+        input.focus();
+        input.scrollIntoView?.({ block: 'center' });
     }
 
     onMount(() => {
         const settings = getSettings();
         settingsStore.set(settings);
-
-        additionalFieldsOpen =
-            additionalFieldsOpen ||
-            hasInvalidAdditionalField ||
-            countPopulatedOptionalFields(
-                { ...defaultEditModalShowSettings, ...settings.isShownInEditModal, created: false },
-                editableTask,
-            ) > 0;
+        const shown = { ...defaultEditModalShowSettings, ...settings.isShownInEditModal };
+        additionalFieldsOpen = hasInvalidAdditionalField || countPopulatedOptionalFields(shown, editableTask) > 0;
+        linksOpen =
+            !!(shown.before_this && editableTask.blockedBy.length) ||
+            !!(shown.after_this && editableTask.blocking.length);
 
         const { provideAccessKeys } = settings;
         withAccessKeys = provideAccessKeys;
@@ -150,17 +169,79 @@
     };
 
     const _onSubmit = async () => {
-        if (!formIsValid || isSubmitting) return;
-
+        if (!formIsValid || isSubmitting || manualReview) return;
         isSubmitting = true;
         onSubmittingChange(true);
+        sourceConflict = false;
+        saveError = '';
+        recoveryFeedback = '';
+        let undoLinks: (() => Promise<void>) | undefined;
+        const links: TaskLineChange[] = [];
         try {
-            const newTasks = await editableTask.applyEdits(task, allTasks);
-            await onSubmit(newTasks);
+            if (canSubmit && !canSubmit()) {
+                sourceConflict = true;
+                return;
+            }
+            const newTasks = await editableTask.applyEdits(task, allTasks, links);
+            if (links.length > 0 && !previewDependencies) {
+                if (canSubmit && !canSubmit()) {
+                    sourceConflict = true;
+                    return;
+                }
+                if (!saveLinks) throw new Error('No dependency writer');
+                undoLinks = await saveLinks(links);
+            }
+            const result = previewDependencies ? await onSubmit(newTasks, links) : await onSubmit(newTasks);
+            if (result === false) sourceConflict = true;
+        } catch (error) {
+            saveError = i18n.t('taskEditor.saveFailed');
+            if (error instanceof Error && error.message.includes('Some edits could not be reversed')) {
+                manualReview = Array.from(new Set(links.map((link) => link.task.path))).join(', ');
+            }
+        } finally {
+            if (sourceConflict || saveError) {
+                if (undoLinks) {
+                    try {
+                        await undoLinks();
+                    } catch {
+                        manualReview = Array.from(new Set(links.map((link) => link.task.path))).join(', ');
+                    }
+                }
+                conflictInfo = compareSource?.();
+            }
+            isSubmitting = false;
+            onSubmittingChange(false);
+            if (sourceConflict || saveError) {
+                await tick();
+                conflictPanel?.focus();
+            }
+        }
+    };
+
+    const recoverDraft = async (openSource?: () => Promise<void>) => {
+        if (isSubmitting) return;
+        isSubmitting = true;
+        onSubmittingChange(true);
+        recoveryFeedback = '';
+
+        let copied = false;
+        let opened = false;
+        try {
+            await navigator.clipboard.writeText(editableTask.toDraftMarkdown(task));
+            copied = true;
+            recoveryFeedback = i18n.t('taskEditor.draftCopied');
+            if (openSource) {
+                await openSource();
+                opened = true;
+            }
+        } catch {
+            recoveryFeedback = i18n.t(copied ? 'taskEditor.openConflictSourceFailed' : 'taskEditor.copyDraftFailed');
         } finally {
             isSubmitting = false;
             onSubmittingChange(false);
         }
+
+        if (opened) _onClose();
     };
 </script>
 
@@ -195,20 +276,35 @@ Availability of access keys:
 - -: Cancelled
 -->
 
-<form class="tasks-modal" on:submit|preventDefault={_onSubmit}>
+<form class="tasks-modal" use:accessKeyHints inert={isSubmitting} on:submit|preventDefault={_onSubmit}>
     <!-- NEW_TASK_FIELD_EDIT_REQUIRED -->
 
     <section class="tasks-modal-description-section">
-        <label for="description"
-            >{@html labelContentWithAccessKey(i18n.t('taskEditor.description'), accesskey('t'))}</label
-        >
+        <div class="tasks-modal-heading-row">
+            <label for="description"
+                >{@html labelContentWithAccessKey(i18n.t('taskEditor.description'), accesskey('t'))}</label
+            >
+            {#if configureFields}
+                <button
+                    type="button"
+                    class="tasks-modal-fields-button"
+                    on:click={configureFields}
+                    aria-label={i18n.t('taskEditor.fields')}
+                    title={i18n.t('taskEditor.configureFields')}
+                >
+                    {i18n.t('taskEditor.fields')}
+                </button>
+            {/if}
+        </div>
         <!-- svelte-ignore a11y-accesskey -->
         <textarea
+            aria-required="true"
+            aria-invalid={!isDescriptionValid || undefined}
             bind:value={editableTask.description}
             bind:this={descriptionInput}
             id="description"
             class="tasks-modal-description"
-            placeholder="Take out the trash"
+            placeholder={i18n.t('taskEditor.descriptionPlaceholder')}
             accesskey={accesskey('t')}
             on:keydown={_onDescriptionKeyDown}
             on:paste={_removeLinebreaksFromDescription}
@@ -230,6 +326,9 @@ Availability of access keys:
                             dateReference={editableTask.dateReference}
                             accesskey={accesskey('s')}
                         />
+                        {#if task.scheduledDateIsInferred && editableTask.scheduledDate === task.scheduled.formatAsDate()}
+                            <small class="tasks-modal-inferred-date">{i18n.t('taskEditor.fromFilename')}</small>
+                        {/if}
                     </div>
                 {/if}
                 {#if isShownInEditModal.due}
@@ -272,7 +371,7 @@ Availability of access keys:
             bind:open={additionalFieldsOpen}
         >
             <summary>
-                <span>{i18n.t('taskEditor.additionalFields')}</span>
+                <span>{i18n.t('taskEditor.planGroup')}</span>
                 {#if populatedOptionalFieldCount > 0 || hasInvalidAdditionalField}
                     <span class="tasks-modal-additional-fields-meta">
                         {#if populatedOptionalFieldCount > 0}
@@ -320,8 +419,8 @@ Availability of access keys:
                             bind:date={editableTask.startDate}
                             bind:isDateValid={isStartDateValid}
                             forwardOnly={editableTask.forwardOnly}
-                                dateInputOrder={editableTask.dateInputOrder}
-                                dateReference={editableTask.dateReference}
+                            dateInputOrder={editableTask.dateInputOrder}
+                            dateReference={editableTask.dateReference}
                             accesskey={accesskey('a')}
                         />
                     </section>
@@ -330,7 +429,10 @@ Availability of access keys:
                 {#if isShownInEditModal.start && !isShownInEditModal.due && !isShownInEditModal.scheduled}
                     <div class="future-dates-only" id="only-future-dates">
                         <label for="forwardOnly"
-                            >{@html labelContentWithAccessKey('Only future dates:', accesskey('f'))}</label
+                            >{@html labelContentWithAccessKey(
+                                i18n.t('taskEditor.onlyFutureDates'),
+                                accesskey('f'),
+                            )}</label
                         >
                         <!-- svelte-ignore a11y-accesskey -->
                         <input
@@ -342,86 +444,138 @@ Availability of access keys:
                         />
                     </div>
                 {/if}
-
-                {#if allowDependencyEdits && (isShownInEditModal.before_this || isShownInEditModal.after_this)}
-                    <section class="tasks-modal-dependencies-section">
-                        {#if allTasks.length > 0 && mountComplete}
-                            {#if isShownInEditModal.before_this}
-                                <Dependency
-                                    id="before_this"
-                                    type="blockedBy"
-                                    labelText="Before this"
-                                    {task}
-                                    {editableTask}
-                                    {allTasks}
-                                    {_onDescriptionKeyDown}
-                                    accesskey={accesskey('b')}
-                                    placeholder="Search for tasks that the task being edited depends on..."
-                                />
-                            {/if}
-                            {#if isShownInEditModal.after_this}
-                                <Dependency
-                                    id="after_this"
-                                    type="blocking"
-                                    labelText="After this"
-                                    {task}
-                                    {editableTask}
-                                    {allTasks}
-                                    {_onDescriptionKeyDown}
-                                    accesskey={accesskey('e')}
-                                    placeholder="Search for tasks that depend on this task being done..."
-                                />
-                            {/if}
-                        {:else}
-                            <div class="tasks-modal-dependencies-unavailable">
-                                <i>Blocking and blocked by fields are disabled when vault tasks is empty</i>
-                            </div>
-                        {/if}
-                    </section>
-                {/if}
-
-                {#if isShownInEditModal.created || isShownInEditModal.done || isShownInEditModal.cancelled}
-                    <section class="tasks-modal-optional-dates-section">
-                        {#if isShownInEditModal.created}
-                            <DateEditor
-                                id="created"
-                                dateSymbol={createdDateSymbol}
-                                bind:date={editableTask.createdDate}
-                                bind:isDateValid={isCreatedDateValid}
-                                forwardOnly={editableTask.forwardOnly}
-                                dateInputOrder={editableTask.dateInputOrder}
-                                dateReference={editableTask.dateReference}
-                                accesskey={accesskey('c')}
-                            />
-                        {/if}
-                        {#if isShownInEditModal.done}
-                            <DateEditor
-                                id="done"
-                                dateSymbol={doneDateSymbol}
-                                bind:date={editableTask.doneDate}
-                                bind:isDateValid={isDoneDateValid}
-                                forwardOnly={editableTask.forwardOnly}
-                                dateInputOrder={editableTask.dateInputOrder}
-                                dateReference={editableTask.dateReference}
-                                accesskey={accesskey('x')}
-                            />
-                        {/if}
-                        {#if isShownInEditModal.cancelled}
-                            <DateEditor
-                                id="cancelled"
-                                dateSymbol={cancelledDateSymbol}
-                                bind:date={editableTask.cancelledDate}
-                                bind:isDateValid={isCancelledDateValid}
-                                forwardOnly={editableTask.forwardOnly}
-                                dateInputOrder={editableTask.dateInputOrder}
-                                dateReference={editableTask.dateReference}
-                                accesskey={accesskey('-')}
-                            />
-                        {/if}
-                    </section>
-                {/if}
             </div>
         </details>
+    {/if}
+
+    {#if hasLinks}
+        <details id="tasks-modal-links" class="tasks-modal-additional-fields" bind:open={linksOpen}>
+            <summary>
+                <span>{i18n.t('taskEditor.linksGroup')}</span>
+                {#if linkCount}
+                    <span class="tasks-modal-additional-fields-count">{linkCount}</span>
+                {/if}
+                <span class="tasks-modal-additional-fields-chevron" aria-hidden="true">›</span>
+            </summary>
+            <div class="tasks-modal-additional-fields-content">
+                <section class="tasks-modal-dependencies-section">
+                    {#if allTasks.length > 0 && mountComplete}
+                        {#if isShownInEditModal.before_this}
+                            <Dependency
+                                id="before_this"
+                                type="blockedBy"
+                                labelText={i18n.t('taskEditor.dependencies.before')}
+                                {task}
+                                {editableTask}
+                                {allTasks}
+                                accesskey={accesskey('b')}
+                                placeholder={i18n.t('taskEditor.dependencies.beforeSearch')}
+                            />
+                        {/if}
+                        {#if isShownInEditModal.after_this}
+                            <Dependency
+                                id="after_this"
+                                type="blocking"
+                                labelText={i18n.t('taskEditor.dependencies.after')}
+                                {task}
+                                {editableTask}
+                                {allTasks}
+                                accesskey={accesskey('e')}
+                                placeholder={i18n.t('taskEditor.dependencies.afterSearch')}
+                            />
+                        {/if}
+                    {:else}
+                        <div class="tasks-modal-dependencies-unavailable">
+                            <i>{i18n.t('taskEditor.dependencies.emptyVault')}</i>
+                        </div>
+                    {/if}
+                </section>
+            </div>
+        </details>
+    {/if}
+
+    {#if hasHistory}
+        <details id="tasks-modal-history" class="tasks-modal-additional-fields" bind:open={historyOpen}>
+            <summary>
+                <span>{i18n.t('taskEditor.historyGroup')}</span>
+                {#if historyInvalid}
+                    <span class="tasks-modal-additional-fields-error" role="status"
+                        >{i18n.t('taskEditor.invalidFields')}</span
+                    >
+                {:else if isShownInEditModal.created && editableTask.createdDate && !historyOpen}
+                    <span class="tasks-modal-history-date"
+                        >{i18n.t('taskEditor.createdOn', { date: editableTask.createdDate })}</span
+                    >
+                {/if}
+                <span class="tasks-modal-additional-fields-chevron" aria-hidden="true">›</span>
+            </summary>
+            <div class="tasks-modal-additional-fields-content">
+                <section class="tasks-modal-optional-dates-section">
+                    {#if isShownInEditModal.created}
+                        <DateEditor
+                            id="created"
+                            dateSymbol={createdDateSymbol}
+                            bind:date={editableTask.createdDate}
+                            bind:isDateValid={isCreatedDateValid}
+                            forwardOnly={editableTask.forwardOnly}
+                            dateInputOrder={editableTask.dateInputOrder}
+                            dateReference={editableTask.dateReference}
+                            accesskey={accesskey('c')}
+                        />
+                    {/if}
+                    {#if isShownInEditModal.done}
+                        <DateEditor
+                            id="done"
+                            dateSymbol={doneDateSymbol}
+                            bind:date={editableTask.doneDate}
+                            bind:isDateValid={isDoneDateValid}
+                            forwardOnly={editableTask.forwardOnly}
+                            dateInputOrder={editableTask.dateInputOrder}
+                            dateReference={editableTask.dateReference}
+                            accesskey={accesskey('x')}
+                        />
+                    {/if}
+                    {#if isShownInEditModal.cancelled}
+                        <DateEditor
+                            id="cancelled"
+                            dateSymbol={cancelledDateSymbol}
+                            bind:date={editableTask.cancelledDate}
+                            bind:isDateValid={isCancelledDateValid}
+                            forwardOnly={editableTask.forwardOnly}
+                            dateInputOrder={editableTask.dateInputOrder}
+                            dateReference={editableTask.dateReference}
+                            accesskey={accesskey('-')}
+                        />
+                    {/if}
+                </section>
+            </div>
+        </details>
+    {/if}
+
+    {#if sourceConflict || saveError}
+        <section class="tasks-modal-source-conflict" tabindex="-1" bind:this={conflictPanel}>
+            <p role="alert">{saveError || i18n.t('taskEditor.sourceChanged')}</p>
+            {#if manualReview}
+                <p role="alert">{i18n.t('taskEditor.rollbackConflict')} {manualReview}</p>
+            {/if}
+            {#if conflictInfo}
+                <strong>{i18n.t('taskEditor.original')}</strong>
+                <pre>{conflictInfo.original}</pre>
+                <strong>{i18n.t('taskEditor.current')}</strong>
+                <pre>{conflictInfo.current ?? i18n.t('taskEditor.lineMissing')}</pre>
+            {/if}
+            <strong>{i18n.t('taskEditor.draft')}</strong>
+            <pre>{editableTask.toDraftMarkdown(task)}</pre>
+            <button type="button" disabled={isSubmitting} on:click={() => recoverDraft()}>
+                {i18n.t('taskEditor.copyDraft')}
+            </button>
+            {#if openConflictSource}
+                <button type="button" disabled={isSubmitting} on:click={() => recoverDraft(openConflictSource)}>
+                    {i18n.t('taskEditor.copyDraftAndOpenSource')}
+                </button>
+            {/if}
+            <p role="status">{recoveryFeedback}</p>
+        </section>
     {/if}
 
     <!--
@@ -441,8 +595,18 @@ Availability of access keys:
     not affect the click itself, nor keyboard activation.
     -->
     <section class="tasks-modal-button-section">
-        <button disabled={!formIsValid || isSubmitting} type="submit" class="mod-cta" on:mousedown|preventDefault
-            >{submitLabel}</button
+        {#if !isDescriptionValid}
+            <span class="tasks-modal-submit-hint">{i18n.t('taskEditor.nameRequired')}</span>
+        {:else if !formIsValid}
+            <button class="tasks-modal-fix-error" type="button" on:click={focusFirstError}>
+                {i18n.t('taskEditor.fixErrors')}
+            </button>
+        {/if}
+        <button
+            disabled={!formIsValid || isSubmitting || !!manualReview}
+            type="submit"
+            class="mod-cta"
+            on:mousedown|preventDefault>{submitLabel}</button
         >
         <button disabled={isSubmitting} type="button" on:click={_onClose} on:mousedown|preventDefault
             >{i18n.t('taskEditor.cancel')}</button

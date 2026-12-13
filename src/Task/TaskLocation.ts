@@ -5,6 +5,7 @@ import type { TasksFile } from '../Scripting/TasksFile';
  * in a markdown file is stored, so that testable algorithms can then be added here.
  */
 export class TaskLocation {
+    private static readonly unknownPositions = new WeakSet<TaskLocation>();
     private readonly _tasksFile: TasksFile;
     private readonly _lineNumber: number;
     private readonly _sectionStart: number;
@@ -30,7 +31,9 @@ export class TaskLocation {
      * @param tasksFile
      */
     public static fromUnknownPosition(tasksFile: TasksFile): TaskLocation {
-        return new TaskLocation(tasksFile, 0, 0, 0, null);
+        const location = new TaskLocation(tasksFile, 0, 0, 0, null);
+        TaskLocation.unknownPositions.add(location);
+        return location;
     }
 
     /**
@@ -38,6 +41,7 @@ export class TaskLocation {
      * @param newTasksFile
      */
     fromRenamedFile(newTasksFile: TasksFile) {
+        if (TaskLocation.unknownPositions.has(this)) return TaskLocation.fromUnknownPosition(newTasksFile);
         return new TaskLocation(
             newTasksFile,
             this.lineNumber,
@@ -53,6 +57,13 @@ export class TaskLocation {
 
     public get path(): string {
         return this._tasksFile.path;
+    }
+
+    /** Distinguish an unknown location from an actual task on the first line. */
+    public get sourceLineNumber(): number {
+        return !TaskLocation.unknownPositions.has(this) && Number.isInteger(this._lineNumber) && this._lineNumber >= 0
+            ? this._lineNumber
+            : -1;
     }
 
     public get lineNumber(): number {

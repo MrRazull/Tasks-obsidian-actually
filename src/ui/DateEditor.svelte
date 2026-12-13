@@ -19,10 +19,16 @@
     export let parsedDate: string = '';
 
     let pickedDate = '';
+    let dateInput: HTMLInputElement;
+
+    function clearDate() {
+        date = '';
+        dateInput.focus();
+    }
 
     $: fieldLabel = ['due', 'scheduled', 'start'].includes(id)
         ? i18n.t(`taskFields.${id}`)
-        : labelContentWithAccessKey(id, null);
+        : i18n.t(`taskEditor.draftFields.${id}`);
     $: showQuickDateActions = id === 'due' || id === 'scheduled';
     $: dateMessageId = `date-editor-message-${id}`;
 
@@ -56,6 +62,7 @@
 <!-- svelte-ignore a11y-accesskey -->
 <input
     bind:value={date}
+    bind:this={dateInput}
     {id}
     type="text"
     class:tasks-modal-error={!isDateValid}
@@ -68,7 +75,7 @@
 
 {#if isDateValid}
     <div class="tasks-modal-parsed-date">
-        {dateSymbol}<input
+        <input
             class="tasks-modal-date-editor-picker"
             type="date"
             bind:value={pickedDate}
@@ -101,6 +108,16 @@
         >
             {i18n.t('taskEditor.tomorrow')}
         </button>
+        {#if date}
+            <button
+                type="button"
+                class="tasks-modal-date-clear"
+                on:click={clearDate}
+                aria-label={i18n.t('taskEditor.clearDateFor', { field: fieldLabel })}
+            >
+                {i18n.t('taskEditor.clearDate')}
+            </button>
+        {/if}
     </div>
 {/if}
 

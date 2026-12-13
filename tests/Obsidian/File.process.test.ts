@@ -1,6 +1,6 @@
 import moment from 'moment';
 import type { MetadataCache, TFile, Vault, Workspace } from 'obsidian';
-import { initializeFile, replaceTaskWithTasks } from '../../src/Obsidian/File';
+import { getUnambiguousTaskSourceLine, initializeFile, replaceTaskWithTasks } from '../../src/Obsidian/File';
 import { Task } from '../../src/Task/Task';
 import { TaskLocation } from '../../src/Task/TaskLocation';
 import { TasksFile } from '../../src/Scripting/TasksFile';
@@ -136,7 +136,9 @@ describe('replaceTaskWithTasks via vault.process', () => {
         const staleTask = createTask(fixture.file, '- [ ] Original', 1);
         fixture.markdown = '# Plan\n- [x] Replaced while the modal was open\n- [ ] Keep';
 
-        await replaceTaskWithTasks({ originalTask: staleTask, newTasks: staleTask.checkOrUncheck() });
+        const pending = replaceTaskWithTasks({ originalTask: staleTask, newTasks: staleTask.checkOrUncheck() });
+        await vi.runAllTimersAsync();
+        await pending;
 
         expect(fixture.markdown).toBe('# Plan\n- [x] Replaced while the modal was open\n- [ ] Keep');
         expect(fixture.writes).toHaveLength(0);
@@ -149,5 +151,43 @@ describe('replaceTaskWithTasks via vault.process', () => {
         await replaceTaskWithTasks({ originalTask: task, newTasks: [] });
 
         expect(fixture.markdown).toBe('# Plan\n');
+    });
+
+    it('rejects a failed strict write and never allows an unattended retry', async () => {
+        const fixture = createFileHarness('- [ ] First');
+        const task = createTask(fixture.file, fixture.markdown, 0);
+        fixture.process.mockRejectedValueOnce(new Error('Read only'));
+        await expect(
+            replaceTaskWithTasks({ originalTask: task, newTasks: task.checkOrUncheck(), strict: true }),
+        ).rejects.toThrow('Read only');
+        expect(fixture.process).toHaveBeenCalledOnce();
+        expect(fixture.writes).toEqual([]);
+    });
+
+    it('waits for metadata retry and checks against the newest bytes in the file', async () => {
+        vi.useFakeTimers();
+        const fixture = createFileHarness('- [ ] First');
+        const task = createTask(fixture.file, fixture.markdown, 0);
+        fixture.markdown = 'Index rebuilding';
+        const pending = replaceTaskWithTasks({ originalTask: task, newTasks: task.checkOrUncheck(), strict: true });
+        fixture.markdown = 'Heading\n- [ ] First';
+        await vi.runAllTimersAsync();
+        await pending;
+        expect(fixture.markdown).toBe('Heading\n- [x] First');
+    });
+
+    it('refuses to open or write an ambiguous copy on the original line', async () => {
+        vi.useFakeTimers();
+        const fixture = createFileHarness('- [ ] First\n- [ ] First');
+        const task = createTask(fixture.file, '- [ ] First', 0);
+        const vault = { read: fixture.read } as unknown as Vault;
+        await expect(getUnambiguousTaskSourceLine(task, vault, fixture.file)).resolves.toBeUndefined();
+        const pending = expect(
+            replaceTaskWithTasks({ originalTask: task, newTasks: task.checkOrUncheck(), strict: true }),
+        ).rejects.toThrow('unique');
+        await vi.runAllTimersAsync();
+        await pending;
+        expect(fixture.writes).toEqual([]);
+        expect(vi.getTimerCount()).toBe(0);
     });
 });

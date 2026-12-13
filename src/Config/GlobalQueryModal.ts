@@ -13,7 +13,7 @@ export class GlobalQueryModal extends Modal {
     constructor(
         app: App,
         initial: string,
-        private readonly onSave: (value: string) => void,
+        private readonly onSave: (value: string) => void | Promise<void>,
     ) {
         super(app);
         this.modalEl.addClass('mod-lg', 'tasks-global-query-modal');
@@ -34,15 +34,33 @@ export class GlobalQueryModal extends Modal {
             .setPlaceholder('# ' + i18n.t('settings.globalQuery.query.placeholder'))
             .setValue(initial);
         this.textarea.inputEl.addClass('tasks-global-query-textarea');
+        this.textarea.inputEl.setAttribute('aria-label', i18n.t('settings.globalQuery.heading'));
 
+        const error = this.contentEl.createDiv({ cls: 'tasks-preferences-error', attr: { role: 'alert' } });
         const buttonContainerEl = this.contentEl.createDiv({ cls: 'modal-button-container' });
-        new ButtonComponent(buttonContainerEl).setButtonText(i18n.t('common.cancel')).onClick(() => this.close());
-        new ButtonComponent(buttonContainerEl)
+        const cancel = new ButtonComponent(buttonContainerEl)
+            .setButtonText(i18n.t('common.cancel'))
+            .onClick(() => this.close());
+        const save = new ButtonComponent(buttonContainerEl)
             .setButtonText(i18n.t('common.save'))
             .setCta()
-            .onClick(() => {
-                this.onSave(this.textarea.getValue());
-                this.close();
+            .onClick(async () => {
+                if (save.buttonEl.disabled) return;
+                error.empty();
+                save.setDisabled(true);
+                cancel.setDisabled(true);
+                this.textarea.inputEl.readOnly = true;
+                try {
+                    await this.onSave(this.textarea.getValue());
+                    this.close();
+                } catch {
+                    error.setText(i18n.t('taskEditor.fieldOptions.saveFailed'));
+                    this.textarea.inputEl.focus();
+                } finally {
+                    save.setDisabled(false);
+                    cancel.setDisabled(false);
+                    this.textarea.inputEl.readOnly = false;
+                }
             });
     }
 

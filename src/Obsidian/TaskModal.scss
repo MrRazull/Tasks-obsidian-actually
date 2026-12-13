@@ -54,3 +54,28 @@
         padding-bottom: var(--tasks-keyboard-space-allowance);
     }
 }
+
+.tasks-edit-modal-container .tasks-modal-source-conflict {
+    border-inline-start: 3px solid var(--text-warning);
+    padding-inline: var(--size-4-3);
+    overflow-wrap: anywhere;
+    min-width: 0;
+    pre {
+        margin: var(--size-4-1) 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 8em;
+        overflow-y: auto;
+    }
+    button {
+        margin: var(--size-4-1) var(--size-4-1) 0 0;
+        max-width: 100%;
+        white-space: normal;
+        height: auto;
+        min-height: var(--input-height);
+    }
+}
+.tasks-edit-modal-container .tasks-modal-inferred-date {
+    grid-column: 1 / -1;
+    color: var(--text-muted);
+}

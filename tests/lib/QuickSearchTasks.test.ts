@@ -436,3 +436,17 @@ describe('sorting matched tasks', () => {
         });
     });
 });
+
+describe('Quick search display text', () => {
+    it.each([
+        ['  Подготовить план  ', 'Подготовить план'],
+        ['   ', ''],
+        ['', ''],
+        ['#задача План #sprint/3 #计划', 'План'],
+        ['Связь#1 и #отдел/дизайн', 'Связь#1 и'],
+        ['#123 Done #release', 'Done'],
+    ])('removes only actual tags from %s', (text, expected) => {
+        const task = new TaskBuilder().description(text).build();
+        expect(task.descriptionWithoutTags).toBe(expected);
+    });
+});

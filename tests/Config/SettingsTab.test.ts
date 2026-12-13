@@ -1,6 +1,8 @@
 import { verifyAsJson } from '@approval-tests/approvals/lib/Providers/Vitest/VitestApprovals';
 import { lastModalState, resetLastModalState } from '../__mocks__/obsidian';
 
+import { GlobalQuery } from '../../src/Config/GlobalQuery';
+import { getSettings, updateSettings } from '../../src/Config/Settings';
 import { SettingsTab } from '../../src/Config/SettingsTab';
 
 // Convert the declarative settings tree into approval-friendly JSON.
@@ -132,5 +134,44 @@ describe('SettingsTab post-1.13', () => {
         // TODO Show the 'Enable custom searches' modal.
         // TODO Show options in the 'Task count location' dropdown.
         verifyAsJson(serializeForApproval(settingsTab.getSettingDefinitions()));
+    });
+});
+
+describe('Saving the global query', () => {
+    const tab = new SettingsTab({ plugin, events });
+    const query = GlobalQuery.getInstance();
+    let previous: string;
+    let previousSource: string;
+
+    beforeEach(() => {
+        previous = getSettings().globalQuery;
+        previousSource = query.get();
+        events.triggerReloadOpenSearchResults.mockClear();
+    });
+    afterEach(() => {
+        updateSettings({ globalQuery: previous });
+        query.set(previousSource);
+    });
+
+    it('restores both originals on a rejected write and leaves the error for the editor', async () => {
+        updateSettings({ globalQuery: 'not done' });
+        query.set('  # original\nnot done');
+        const error = new Error('Write rejected');
+        plugin.saveSettings.mockRejectedValueOnce(error);
+        await expect(tab.saveGlobalQuery('done')).rejects.toBe(error);
+        expect(getSettings().globalQuery).toBe('not done');
+        expect(query.get()).toBe('  # original\nnot done');
+        expect(events.triggerReloadOpenSearchResults).not.toHaveBeenCalled();
+    });
+
+    it('does not undo a later successful edit when an earlier write fails', async () => {
+        plugin.saveSettings.mockImplementationOnce(async () => {
+            await tab.saveGlobalQuery('due tomorrow');
+            throw new Error('Earlier write failed');
+        });
+        await expect(tab.saveGlobalQuery('done')).rejects.toThrow('Earlier write failed');
+        expect(getSettings().globalQuery).toBe('due tomorrow');
+        expect(query.get()).toBe('due tomorrow');
+        expect(events.triggerReloadOpenSearchResults).toHaveBeenCalledTimes(1);
     });
 });

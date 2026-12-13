@@ -152,6 +152,23 @@ describe('QueryResultsRenderer - toolbar filtering and copying', () => {
         expect(copyButton.getAttribute('aria-label')).toBe('Copy results');
     });
 
+    it('applies the filter on Enter, clears on Escape and ignores composing keystrokes', async () => {
+        const { renderer, enterFilter, input, copyButton } = await renderToolbar();
+        expect(copyButton.textContent).toBe('Copy');
+        enterFilter('second');
+        const key = (key: string, isComposing = false) =>
+            input.dispatchEvent(new KeyboardEvent('keydown', { key, isComposing, cancelable: true }));
+        expect(key('Enter', true)).toBe(true);
+        expect(renderer.filterString).toBe('');
+        expect(key('Enter')).toBe(false);
+        await vi.waitFor(() => expect(copyButton.textContent).toBe('Copy · 1'));
+        expect(renderer.filterString).toBe('second');
+        expect(key('Escape')).toBe(false);
+        expect(input.value).toBe('');
+        expect(renderer.filterString).toBe('');
+        expect(key('Escape')).toBe(true);
+    });
+
     it('uses the live filter on click, including when it has just been cleared', async () => {
         const { renderer, copyButton, enterFilter, writeText } = await renderToolbar();
 
@@ -197,10 +214,112 @@ describe('QueryResultsRenderer - toolbar filtering and copying', () => {
         expect(renderer.queryResult.totalTasksCountBeforeLimit).toBe(3);
         expect(renderer.filteredQueryResult.totalTasksCount).toBe(1);
         expect(content.querySelector('.plugin-tasks-toolbar-filter-status')?.textContent).toBe(
-            'Matches in the displayed list — 1 of 2',
+            'Matches in the displayed list — 1 of 2 · Before limits — 3',
         );
         expect(await renderer.resultsAsMarkdown()).toContain('Second task');
         expect(await renderer.resultsAsMarkdown()).not.toContain('Third task');
+    });
+
+    it('keeps the typed draft through a cache refresh before debounce and copies it immediately', async () => {
+        const { renderer, content, enterFilter, writeText } = await renderToolbar();
+        enterFilter('second');
+        expect(renderer.filterString).toBe('');
+        const replacement = document.createElement('div');
+        await renderer.render(State.Warm, tasks, replacement);
+        const current = replacement.querySelector<HTMLInputElement>('.plugin-tasks-toolbar input')!;
+        expect(current.value).toBe('second');
+        expect(renderer.filteredQueryResult.totalTasksCount).toBe(1);
+        const copy = replacement.querySelector<HTMLButtonElement>('.plugin-tasks-toolbar-copy-results')!;
+        copy.click();
+        await vi.waitFor(() => expect(writeText).toHaveBeenLastCalledWith('- [ ] Second task\n'));
+        // Typing in the old toolbar before it is detached must also reach the replacement.
+        enterFilter('third');
+        expect(current.value).toBe('third');
+        copy.click();
+        await vi.waitFor(() => expect(writeText).toHaveBeenLastCalledWith('- [ ] Third task\n'));
+        content.remove();
+    });
+
+    it('preserves visible tag memberships until searching before group limits', async () => {
+        const list = [
+            new TaskBuilder().description('A').tags(['#one']).build(),
+            new TaskBuilder().description('B').tags(['#one', '#two']).build(),
+            new TaskBuilder().description('C').tags(['#three']).build(),
+            new TaskBuilder().description('D').tags(['#three']).build(),
+        ];
+        const { renderer, content, input, copyButton, writeText } = await renderToolbar(
+            'group by tags\nsort by description\nlimit groups 1\nshow toolbar\nhide tree',
+            list,
+        );
+        input.value = 'B';
+        await renderer.applySearchBoxFilterAndRerender(input.value, content);
+        expect(renderer.filteredQueryResult.groups.map((group) => group.groups)).toEqual([['#two']]);
+        expect(renderer.filteredQueryResult.totalTasksCount).toBe(1);
+        expect(copyButton.getAttribute('aria-label')).toBe('Copy tasks (1)');
+        content.querySelector<HTMLButtonElement>('.plugin-tasks-toolbar-scope')!.click();
+        copyButton.click();
+        await vi.waitFor(() => expect(copyButton.getAttribute('aria-label')).toBe('Copy tasks (2)'));
+        expect(renderer.filteredQueryResult.groups.map((group) => group.groups)).toEqual([['#one'], ['#two']]);
+        expect(renderer.filteredQueryResult.totalTasksCount).toBe(1);
+        await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+        expect(writeText.mock.calls[0][0].match(/- \[ \] B/g)).toHaveLength(2);
+    });
+
+    it('never sorts the cache itself, even without filters and with a one-task limit', async () => {
+        const original = [tasks[2], tasks[0], tasks[1]];
+        const { renderer } = await renderToolbar('sort by description\nlimit 1\nshow toolbar', original);
+        expect(renderer.queryResult.groups[0].tasks).toEqual([tasks[0]]);
+        expect(original).toEqual([tasks[2], tasks[0], tasks[1]]);
+    });
+
+    it('searches and copies beyond a limit without including tasks rejected by the global query', async () => {
+        GlobalQuery.getInstance().set('description does not include excluded');
+        const extra = new TaskBuilder().description('Third excluded').build();
+        const { renderer, content, input, enterFilter, copyButton, clearButton, writeText } = await renderToolbar(
+            'limit 2\nshow toolbar\nhide tree',
+            [...tasks, extra],
+        );
+        const scope = content.querySelector<HTMLButtonElement>('.plugin-tasks-toolbar-scope')!;
+        expect(scope.hidden).toBe(true);
+        enterFilter('Third');
+        await renderer.applySearchBoxFilterAndRerender(input.value, content);
+        expect(renderer.filteredQueryResult.totalTasksCount).toBe(0);
+        expect(scope.hidden).toBe(false);
+        scope.click();
+        copyButton.click();
+        await vi.waitFor(() => expect(writeText).toHaveBeenLastCalledWith('- [ ] Third task\n'));
+        expect(content.querySelector('.plugin-tasks-toolbar-filter-status')?.textContent).toBe(
+            'Matches before limits — 1 of 3',
+        );
+        expect(content.querySelector('.task-count')?.textContent).toBe('Before limits — 3');
+        expect(copyButton.getAttribute('aria-label')).toBe('Copy tasks (1)');
+        enterFilter('second');
+        copyButton.click();
+        await vi.waitFor(() => expect(writeText).toHaveBeenLastCalledWith('- [ ] Second task\n'));
+        clearButton.click();
+        await vi.waitFor(() => expect(renderer.filteredQueryResult.totalTasksCount).toBe(2));
+        expect(scope.hidden).toBe(true);
+        expect(scope.textContent).toBe('Search all query matches');
+    });
+
+    it('retains the group limit until explicitly expanded and respects hidden task counts', async () => {
+        const { renderer, input, content, copyButton, writeText } = await renderToolbar(
+            'group by status\nlimit groups 1\nshow toolbar\nhide tree\nhide task count',
+        );
+        input.value = 'Third';
+        await renderer.applySearchBoxFilterAndRerender(input.value, content);
+        expect(renderer.filteredQueryResult.totalTasksCount).toBe(0);
+        const scope = content.querySelector<HTMLButtonElement>('.plugin-tasks-toolbar-scope')!;
+        scope.click();
+        await vi.waitFor(() => expect(content.querySelector('li')).not.toBeNull());
+        expect(renderer.filteredQueryResult.totalTasksCount).toBe(1);
+        expect(content.querySelector('.task-count')).toBeNull();
+        expect(content.querySelector('.plugin-tasks-toolbar-filter-status')?.textContent).toBe('');
+        expect(copyButton.getAttribute('aria-label')).toBe('Copy results');
+        copyButton.click();
+        await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Third task')));
+        scope.click();
+        expect(renderer.filteredQueryResult.totalTasksCount).toBe(0);
     });
 
     it('shows a separate empty state and resets immediately to the unfiltered query result', async () => {

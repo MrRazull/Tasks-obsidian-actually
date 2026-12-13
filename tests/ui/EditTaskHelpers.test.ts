@@ -1,4 +1,18 @@
-import { focusOnceClearOfKeyboard, labelContentWithAccessKey } from '../../src/ui/EditTaskHelpers';
+import { accessKeyHints, focusOnceClearOfKeyboard, labelContentWithAccessKey } from '../../src/ui/EditTaskHelpers';
+
+it('reveals non-Latin shortcut suffixes only while Alt is held and removes the listeners with the form', () => {
+    const form = document.createElement('form');
+    const hints = accessKeyHints(form);
+    expect(labelContentWithAccessKey('Название', 't')).toContain('class="tasks-modal-keyhint"');
+    expect(labelContentWithAccessKey('Название', null)).toBe('Название');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', altKey: true }));
+    expect(form.classList.contains('tasks-modal-show-keys')).toBe(true);
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt' }));
+    expect(form.classList.contains('tasks-modal-show-keys')).toBe(false);
+    hints.destroy();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', altKey: true }));
+    expect(form.classList.contains('tasks-modal-show-keys')).toBe(false);
+});
 
 describe('labelContentWithAccessKey() tests', () => {
     it.each([

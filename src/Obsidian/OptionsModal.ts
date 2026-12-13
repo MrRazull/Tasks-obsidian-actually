@@ -2,13 +2,14 @@ import type { App } from 'obsidian';
 import { Modal } from 'obsidian';
 import { mount, unmount } from 'svelte';
 import ModalOptionsEditor from '../ui/ModalOptionsEditor.svelte';
+import { i18n } from '../i18n/i18n';
 
 /**
  * Constructor parameter for {@link OptionsModal}.
  */
 export interface OptionsModalParams {
     app: App;
-    onSave: () => void;
+    onSave: () => void | Promise<void>;
 }
 
 /**
@@ -17,7 +18,7 @@ export interface OptionsModalParams {
  * Implemented using {@link ModalOptionsEditor} Svelte component.
  */
 export class OptionsModal extends Modal {
-    private readonly onSave: () => void;
+    private readonly onSave: OptionsModalParams['onSave'];
     private _modalOptionsEditorComponent: ReturnType<typeof mount> | undefined;
 
     constructor({ app, onSave }: OptionsModalParams) {
@@ -26,7 +27,7 @@ export class OptionsModal extends Modal {
     }
 
     public onOpen(): void {
-        this.titleEl.setText('Hide unused fields');
+        this.setTitle(i18n.t('taskEditor.fieldOptions.title'));
 
         this.modalEl.addClass('tasks-options-modal-container');
 
@@ -35,14 +36,8 @@ export class OptionsModal extends Modal {
         this._modalOptionsEditorComponent = mount(ModalOptionsEditor, {
             target: contentEl,
             props: {
-                onSave: () => {
-                    this.onSave();
-                    this.close();
-                },
-                onClose: () => {
-                    this.onClose();
-                    this.close();
-                },
+                onSave: this.onSave,
+                onClose: () => this.close(),
             },
         });
     }

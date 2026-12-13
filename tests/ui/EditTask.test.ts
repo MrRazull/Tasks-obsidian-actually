@@ -1,4 +1,4 @@
-import { type RenderResult, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { type RenderResult, cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import moment from 'moment';
 import { taskFromLine } from '../../src/Commands/CreateOrEditTaskParser';
 import type { EditModalShowSettings } from '../../src/Config/EditModalShowSettings';
@@ -22,6 +22,7 @@ import {
 } from './RenderingTestHelpers';
 
 window.moment = moment;
+afterEach(cleanup);
 /**
  * Construct an onSubmit function for editing the given task, and when Apply is clicked,
  * returning the edit task(s) converted to a string.
@@ -875,7 +876,7 @@ describe('Initial modal state', () => {
         const createdDateSymbol = TASK_FORMATS.tasksPluginEmoji.taskSerializer.symbols.createdDateSymbol;
         const task = taskFromLine({ line: '- [ ] Invalid ' + createdDateSymbol + ' 2024-02-31', path: '' });
         const { container } = renderAndCheckModal(task, () => {});
-        const additionalFields = container.querySelector<HTMLDetailsElement>('#tasks-modal-additional-fields');
+        const additionalFields = container.querySelector<HTMLDetailsElement>('#tasks-modal-history');
         const createdDate = getAndCheckRenderedElement<HTMLInputElement>(container, 'created');
 
         expect(task.createdDate).not.toBeNull();
@@ -1034,5 +1035,45 @@ describe('Buttons in the modal on mobile', () => {
         });
 
         await expect(fireEvent.mouseDown(deleteButton)).resolves.toBe(false);
+    });
+});
+
+describe('Independent groups in the task editor', () => {
+    it('shows links without expanding unrelated fields and keeps the selected item when closed', async () => {
+        const prerequisite = new TaskBuilder().id('before').description('Approve').build();
+        const task = new TaskBuilder().description('Publish').dependsOn(['before']).build();
+        const { container } = renderAndCheckModal(task, () => {}, [task, prerequisite]);
+        const links = container.querySelector<HTMLDetailsElement>('#tasks-modal-links')!;
+        expect(links.open).toBe(true);
+        expect(container.querySelector<HTMLDetailsElement>('#tasks-modal-history')!.open).toBe(false);
+        expect(container.querySelector<HTMLDetailsElement>('#tasks-modal-additional-fields')!.open).toBe(false);
+        await fireEvent.click(links.querySelector('summary')!);
+        expect(links.open).toBe(false);
+        expect(links.querySelector('.task-dependency-name')?.textContent).toContain('Approve');
+    });
+
+    it('clears only the selected date and restores keyboard focus', async () => {
+        const task = new TaskBuilder().description('Check').dueDate('2026-03-05').scheduledDate('2026-03-02').build();
+        const { container } = renderAndCheckModal(task, () => {});
+        const due = container.querySelector<HTMLInputElement>('#due')!;
+        await fireEvent.click(container.querySelector('[data-task-field="due"] .tasks-modal-date-clear')!);
+        expect(due.value).toBe('');
+        expect(container.querySelector<HTMLInputElement>('#scheduled')!.value).toBe('2026-03-02');
+        expect(container.ownerDocument.activeElement).toBe(due);
+    });
+
+    it('returns to an invalid date in a manually closed section', async () => {
+        const task = new TaskBuilder().description('Check').createdDate('2026-02-01').build();
+        const { container } = renderAndCheckModal(task, () => {});
+        const history = container.querySelector<HTMLDetailsElement>('#tasks-modal-history')!;
+        const input = container.querySelector<HTMLInputElement>('#created')!;
+        expect(history.querySelector('summary')?.textContent).toContain('2026-02-01');
+        await fireEvent.input(input, { target: { value: 'not a date' } });
+        await waitFor(() => expect(history.open).toBe(true));
+        await fireEvent.click(history.querySelector('summary')!);
+        expect(history.open).toBe(false);
+        await fireEvent.click(container.querySelector('.tasks-modal-fix-error')!);
+        expect(history.open).toBe(true);
+        expect(container.ownerDocument.activeElement).toBe(input);
     });
 });

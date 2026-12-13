@@ -638,7 +638,10 @@ export class Task extends ListItem {
      * as opposed to tags recognised by Obsidian, which does not treat numbers-only as valid tags.
      */
     public get descriptionWithoutTags(): string {
-        return this.description.replace(TaskRegularExpressions.hashTags, '').trim();
+        const description = this.description;
+        return description.includes('#')
+            ? description.replace(TaskRegularExpressions.hashTags, '').trim()
+            : description.trim();
     }
 
     /**

@@ -10,7 +10,7 @@ import {
 } from '../../src/Renderer/HtmlQueryResultsRenderer';
 import type { TasksFile } from '../../src/Scripting/TasksFile';
 import type { Task } from '../../src/Task/Task';
-import { mockApp } from '../__mocks__/obsidian';
+import { type Menu, createTFile, mockApp } from '../__mocks__/obsidian';
 import { readTasksFromSimulatedFile } from '../Obsidian/SimulatedFile';
 import { TaskBuilder } from '../TestingTools/TaskBuilder';
 import { createTestTasksFile } from '../TestingTools/TasksFileHelpers';
@@ -30,13 +30,14 @@ function makeHtmlRenderer(
     tasksFile: TasksFile,
     allTasks: Task[],
     rendererParameters: HTMLQueryRendererParameters = makeHtmlQueryRendererParameters(allTasks),
+    app = mockApp,
 ) {
     const query = getQueryForQueryRenderer(source, GlobalQuery.getInstance(), tasksFile);
 
     const renderer = new HtmlQueryResultsRenderer(
         () => Promise.resolve(),
         null,
-        mockApp,
+        app,
         mockHTMLRenderer,
         rendererParameters,
         source,
@@ -192,7 +193,7 @@ limit 1
         const container = await renderTasks(State.Warm, renderer, [task], query);
 
         const sourceLink = container.querySelector<HTMLAnchorElement>('.tasks-backlink .internal-link-short-mode');
-        expect(sourceLink?.textContent?.trim()).toBe('🔗');
+        expect(sourceLink?.textContent?.trim()).toBe('Source');
         expect(sourceLink?.getAttribute('aria-label')).toBe(`Open source note ${sourcePath} > Release checklist`);
         expect(sourceLink?.getAttribute('href')).toBe(sourcePath);
         expect(sourceLink?.tabIndex).toBe(0);
@@ -208,6 +209,8 @@ limit 1
 
         const editButton = container.querySelector<HTMLAnchorElement>('.tasks-edit');
         expect(editButton?.getAttribute('role')).toBe('button');
+        expect(editButton?.textContent).toBe('Edit');
+        expect(editButton?.getAttribute('test-icon')).toBe('pencil');
         expect(editButton?.getAttribute('aria-label')).toBe('Edit task');
         const keyboardEvent = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
         editButton?.dispatchEvent(keyboardEvent);
@@ -216,9 +219,144 @@ limit 1
 
         const postponeButton = container.querySelector<HTMLAnchorElement>('.tasks-postpone');
         expect(postponeButton?.getAttribute('role')).toBe('button');
+        expect(postponeButton?.textContent).toBe('Due +1 day');
+        expect(postponeButton?.getAttribute('test-icon')).toBe('calendar-plus');
         expect(postponeButton?.getAttribute('aria-label')).toBe('Postpone Due by one day');
-        expect(postponeButton?.title).toContain('due date');
-        expect(postponeButton?.title).toContain('right-click for more options');
+        expect(postponeButton?.title).toContain('Due · 2023-07-10 → 2023-07-11');
+        expect(postponeButton?.title).toContain('Right-click for other intervals');
+    });
+
+    it('resolves filename collisions once per render including dotted folders and files without tasks', async () => {
+        const rows = ['folder.v1/Board.md', 'other/Other.md'].map((path) =>
+            new TaskBuilder().description('Row').path(path).build(),
+        );
+        const parameters = makeHtmlQueryRendererParameters(rows);
+        const files = [...rows.map((row) => createTFile(row.path)), createTFile('second/Board.md')];
+        const listFiles = vi.fn(() => files);
+        parameters.allMarkdownFiles = listFiles;
+        const { query, renderer } = makeHtmlRenderer('', createTestTasksFile('query.md'), rows, parameters);
+        const first = await renderTasks(State.Warm, renderer, rows, query);
+        expect(listFiles).toHaveBeenCalledTimes(1);
+        expect(first.textContent).toContain('/folder.v1/Board.md');
+        files.pop();
+        const second = await renderTasks(State.Warm, renderer, rows, query);
+        expect(listFiles).toHaveBeenCalledTimes(2);
+        expect(second.textContent).not.toContain('/folder.v1/Board.md');
+    });
+
+    it('emits the read-only embedded source action even when backlinks are hidden', async () => {
+        const file = createTFile('External/Board.md');
+        const task = new TaskBuilder().path(file.path).description('Go to this line').build();
+        const parameters = makeHtmlQueryRendererParameters([task]);
+        const open = vi.fn().mockResolvedValue(undefined);
+        parameters.openTaskSource = open;
+        const app = { vault: { getFileByPath: () => file } } as unknown as typeof mockApp;
+        const { query, renderer } = makeHtmlRenderer(
+            'hide backlinks',
+            createTestTasksFile('query.md'),
+            [task],
+            parameters,
+            app,
+        );
+        const container = await renderTasks(State.Warm, renderer, [task], query);
+        const row = container.querySelector('li[data-tasks-open-source]')!;
+        expect(row.getAttribute('data-tasks-source-label')).toBe(file.path);
+        expect(row.querySelector('.tasks-backlink')).toBeNull();
+        row.firstElementChild!.dispatchEvent(new Event('tasks:open-source', { bubbles: true }));
+        expect(open).not.toHaveBeenCalled();
+        row.dispatchEvent(new Event('tasks:open-source'));
+        expect(open).toHaveBeenCalledExactlyOnceWith(task, file);
+    });
+
+    it('keeps task linking behind More in editable query results, with no writes on render or menu open', async () => {
+        const task = new TaskBuilder().description('Link task').path('Notes.md').lineNumber(0).build();
+        const link = vi.fn(async () => true);
+        const open = vi.fn(async () => true);
+        const canOpen = vi.fn(() => false);
+        const app = {
+            ...mockApp,
+            plugins: {
+                plugins: { 'obsidian-kanban': { cardNavigation: { canLink: () => true, link, canOpen, open } } },
+            },
+        } as unknown as typeof mockApp;
+        const { renderer, query } = makeHtmlRenderer(
+            '',
+            createTestTasksFile('query.md'),
+            [task],
+            makeHtmlQueryRendererParameters([task]),
+            app,
+        );
+        const container = await renderTasks(State.Warm, renderer, [task], query);
+        const button = container.querySelector<HTMLAnchorElement>('.tasks-more-with-board')!;
+        const { Menu } = await import('../__mocks__/obsidian');
+        const opened: Menu[] = [];
+        Object.assign(Menu.prototype, {
+            showAtPosition(this: Menu) {
+                opened.push(this);
+            },
+            onHide: vi.fn(),
+        });
+        try {
+            button.click();
+            const action = opened[0].items.find((item) => item.title === 'Link to board')!;
+            expect(link).not.toHaveBeenCalled();
+            action.callback(new MouseEvent('click'));
+            expect(link).toHaveBeenCalledExactlyOnceWith(task.path, task.originalMarkdown, 0);
+            canOpen.mockReturnValue(true);
+            button.click();
+            expect(opened[1].items.some((item) => item.title === 'Link to board')).toBe(false);
+            opened[1].items[opened[1].items.length - 1].callback(new MouseEvent('click'));
+            expect(open).toHaveBeenCalledExactlyOnceWith(task.path, task.originalMarkdown);
+            expect(link).toHaveBeenCalledOnce();
+        } finally {
+            Reflect.deleteProperty(Menu.prototype, 'onHide');
+            Reflect.deleteProperty(Menu.prototype, 'showAtPosition');
+        }
+    });
+
+    it('shows actual overdue date and field in the compact menu without saving on open', async () => {
+        const task = new TaskBuilder()
+            .description('Check dates')
+            .dueDate('2001-02-01')
+            .scheduledDate('2002-02-01')
+            .build();
+        const { renderer, query } = makeHtmlRenderer('', createTestTasksFile('query.md'), [task]);
+        const container = await renderTasks(State.Warm, renderer, [task], query);
+        const more = container.querySelector<HTMLAnchorElement>('.tasks-more-actions')!;
+        expect(more.getAttribute('aria-haspopup')).toBe('menu');
+        const menuModule = await import('../__mocks__/obsidian');
+        const prototype = menuModule.Menu.prototype;
+        const opened: Menu[] = [];
+        Object.assign(prototype, {
+            showAtPosition(this: Menu) {
+                opened.push(this);
+            },
+            onHide: vi.fn(),
+        });
+        try {
+            const quick = vi.fn();
+            const postpone = container.querySelector<HTMLAnchorElement>('.tasks-postpone')!;
+            postpone.addEventListener(
+                'click',
+                (event) => {
+                    event.stopImmediatePropagation();
+                    quick();
+                },
+                true,
+            );
+            more.click();
+            expect(quick).not.toHaveBeenCalled();
+            expect(opened[0].items.map((item) => item.title)).toEqual([
+                'Due · 2001-02-01 → ' + window.moment().add(1, 'day').format('YYYY-MM-DD'),
+                'Other intervals · Due',
+                'Add update',
+            ]);
+            opened[0].items[0].callback(new MouseEvent('click'));
+            expect(quick).toHaveBeenCalledTimes(1);
+        } finally {
+            Reflect.deleteProperty(prototype, 'onHide');
+            Reflect.deleteProperty(prototype, 'showAtPosition');
+        }
     });
 
     const showTree = 'show tree\n';
@@ -398,7 +536,7 @@ show group count
         });
 
         it('show tree, short mode and hide nested backlink', async () => {
-            // Top-level tasks keep their short-mode 🔗 backlink,
+            // Top-level tasks keep their short-mode Source backlink,
             // and nested tasks have their backlink hidden.
             const container = await verifyRenderedHtml(
                 allTasks(),
@@ -406,12 +544,12 @@ show group count
             );
 
             expectRenderedTaskBacklinks(container, [
-                { description: '#task parent task', nestingLevel: 0, backlinkText: '🔗' },
+                { description: '#task parent task', nestingLevel: 0, backlinkText: 'Source' },
                 { description: '#task child task 1', nestingLevel: 1, backlinkText: null },
                 { description: '#task grandchild 1', nestingLevel: 2, backlinkText: null },
                 { description: '#task child task 2', nestingLevel: 1, backlinkText: null },
                 { description: '#task grandchild 2', nestingLevel: 2, backlinkText: null },
-                { description: '#task sibling', nestingLevel: 0, backlinkText: '🔗' },
+                { description: '#task sibling', nestingLevel: 0, backlinkText: 'Source' },
             ]);
         });
 

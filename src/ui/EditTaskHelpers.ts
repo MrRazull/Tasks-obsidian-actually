@@ -19,7 +19,11 @@ export function labelContentWithAccessKey(labelText: string, accessKey: string |
 
     const accessKeyIndex = labelText.toLowerCase().indexOf(accessKey.toLowerCase());
     if (accessKeyIndex === -1) {
-        return `${capitalizeFirstLetter(labelText)} (<span class="accesskey">${accessKey.toLowerCase()}</span>)`;
+        const suffix = ` (<span class="accesskey">${accessKey.toLowerCase()}</span>)`;
+        // A Latin shortcut cannot be underlined in e.g. a Cyrillic field name.
+        // Keep the accesskey on the control and reveal the suffix on Alt.
+        const hint = /[a-z]/i.test(labelText) ? suffix : `<span class="tasks-modal-keyhint">${suffix}</span>`;
+        return capitalizeFirstLetter(labelText) + hint;
     }
 
     let labelContent = labelText.substring(0, accessKeyIndex);
@@ -35,6 +39,22 @@ export function labelContentWithAccessKey(labelText: string, accessKey: string |
     labelContent += labelText.substring(accessKeyIndex + 1);
     labelContent = capitalizeFirstLetter(labelContent);
     return labelContent;
+}
+
+export function accessKeyHints(form: HTMLFormElement) {
+    const win = form.ownerDocument.defaultView;
+    const update = (event: KeyboardEvent) => form.classList.toggle('tasks-modal-show-keys', event.altKey);
+    const hide = () => form.classList.remove('tasks-modal-show-keys');
+    win?.addEventListener('keydown', update, true);
+    win?.addEventListener('keyup', update, true);
+    win?.addEventListener('blur', hide);
+    return {
+        destroy() {
+            win?.removeEventListener('keydown', update, true);
+            win?.removeEventListener('keyup', update, true);
+            win?.removeEventListener('blur', hide);
+        },
+    };
 }
 
 /** How long to wait for the element to rise clear of the software keyboard. */

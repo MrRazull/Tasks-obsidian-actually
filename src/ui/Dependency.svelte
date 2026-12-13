@@ -1,14 +1,19 @@
 <script lang="ts">
     import { computePosition, flip, offset, shift, size } from '@floating-ui/dom';
+    import { tick } from 'svelte';
+    import { i18n } from '../i18n/i18n';
     import type { Task } from '../Task/Task';
     import type { EditableTask } from './EditableTask';
-    import { descriptionAdjustedForDependencySearch, searchForCandidateTasksForDependency } from './DependencyHelpers';
+    import {
+        DISMISS_DEPENDENCY_SEARCH_EVENT,
+        descriptionAdjustedForDependencySearch,
+        searchForCandidateTasksForDependency,
+    } from './DependencyHelpers';
     import { labelContentWithAccessKey } from './EditTaskHelpers';
 
     export let task: Task;
     export let editableTask: EditableTask;
     export let allTasks: Task[];
-    export let _onDescriptionKeyDown: (e: KeyboardEvent) => void;
     export let id: string;
     export let type: 'blocking' | 'blockedBy';
     export let labelText: string;
@@ -16,80 +21,66 @@
     export let placeholder: string = 'Type to search...';
 
     let search: string = '';
-    let searchResults: Task[] | null = null;
-    let searchIndex: number | null = 0;
+    let searchResults: Task[] = [];
+    let searchIndex = 0;
     let inputWidth: number;
-    let inputFocused = false;
-    let showDropdown = false;
+    let dropdownOpen = false;
 
-    let input: HTMLElement;
+    let input: HTMLInputElement;
     let dropdown: HTMLElement;
 
     function addTask(task: Task) {
         editableTask[type] = [...editableTask[type], task];
         search = '';
-        inputFocused = false;
+        dropdownOpen = false;
     }
 
     function removeTask(task: Task) {
         editableTask[type] = editableTask[type].filter((item) => item !== task);
     }
 
+    function dismissDropdown(e: Event) {
+        if (!dropdownOpen) return;
+        e.preventDefault();
+        e.stopPropagation();
+        dropdownOpen = false;
+    }
+
+    function handleDismissRequest(node: HTMLInputElement) {
+        node.addEventListener(DISMISS_DEPENDENCY_SEARCH_EVENT, dismissDropdown);
+        return {
+            destroy: () => node.removeEventListener(DISMISS_DEPENDENCY_SEARCH_EVENT, dismissDropdown),
+        };
+    }
+
     function taskKeydown(e: KeyboardEvent) {
-        if (searchResults === null) return;
+        if (e.isComposing) return;
 
-        switch (e.key) {
-            case 'ArrowUp':
-                e.preventDefault();
-                if (!!searchIndex && searchIndex > 0) {
-                    searchIndex -= 1;
-                } else {
-                    searchIndex = searchResults.length - 1;
-                }
-                break;
-            case 'ArrowDown':
-                e.preventDefault();
-                if (!!searchIndex && searchIndex < searchResults.length - 1) {
-                    searchIndex += 1;
-                } else {
-                    searchIndex = 0;
-                }
-                break;
-            case 'Enter':
-                if (e.isComposing) return;
-
-                if (searchIndex !== null) {
-                    e.preventDefault();
-                    addTask(searchResults[searchIndex]);
-                    searchIndex = null;
-                    inputFocused = false;
-                } else {
-                    _onDescriptionKeyDown(e);
-                }
-                break;
-            default:
-                searchIndex = 0;
-                break;
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const selectedTask = searchResults[searchIndex];
+            if (dropdownOpen && selectedTask) addTask(selectedTask);
+            return;
         }
-        searchIndex && dropdown?.getElementsByTagName('li')[searchIndex]?.scrollIntoView({ block: 'nearest' });
-    }
 
-    function generateSearchResults(search: string) {
-        if (!search && !showDropdown) return [];
+        if (e.key === 'Escape') {
+            dismissDropdown(e);
+            return;
+        }
 
-        showDropdown = false;
-        return searchForCandidateTasksForDependency(
-            search,
-            allTasks,
-            task,
-            editableTask.blockedBy,
-            editableTask.blocking,
-        );
-    }
-
-    function onFocused() {
-        inputFocused = true;
-        showDropdown = true;
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (!dropdownOpen) {
+                dropdownOpen = true;
+                return;
+            }
+            if (searchResults.length === 0) return;
+            const direction = e.key === 'ArrowUp' ? -1 : 1;
+            searchIndex = (searchIndex + direction + searchResults.length) % searchResults.length;
+            void tick().then(() =>
+                dropdown?.getElementsByTagName('li')[searchIndex]?.scrollIntoView?.({ block: 'nearest' }),
+            );
+        }
     }
 
     function positionDropdown(input: HTMLElement, dropdown: HTMLElement) {
@@ -133,7 +124,7 @@
             tooltip.style.top = `${y}px`;
         });
 
-        element.addEventListener('mouseleave', () => tooltip.remove());
+        element.addEventListener('mouseleave', () => tooltip.remove(), { once: true });
     }
 
     $: {
@@ -141,56 +132,83 @@
     }
 
     $: {
-        searchResults = inputFocused ? generateSearchResults(search) : null;
+        searchResults = dropdownOpen
+            ? searchForCandidateTasksForDependency(
+                  search,
+                  allTasks,
+                  task,
+                  editableTask.blockedBy,
+                  editableTask.blocking,
+              )
+            : [];
+        searchIndex = 0;
     }
+
+    $: listboxId = `${id}-options`;
 </script>
 
-<label for={type}>{@html labelContentWithAccessKey(labelText, accesskey)}</label>
+<label for={id}>{@html labelContentWithAccessKey(labelText, accesskey)}</label>
 <!-- svelte-ignore a11y-accesskey -->
 <span bind:clientWidth={inputWidth}>
     <input
         bind:this={input}
         bind:value={search}
-        on:keydown={(e) => taskKeydown(e)}
-        on:focus={onFocused}
-        on:blur={() => (inputFocused = false)}
+        use:handleDismissRequest
+        on:keydown={taskKeydown}
+        on:focus={() => (dropdownOpen = true)}
+        on:input={() => (dropdownOpen = true)}
+        on:blur={() => (dropdownOpen = false)}
         {accesskey}
         {id}
         class="tasks-modal-dependency-input"
         type="text"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={dropdownOpen}
+        aria-controls={dropdownOpen ? listboxId : undefined}
+        aria-activedescendant={dropdownOpen && searchResults[searchIndex] ? `${listboxId}-${searchIndex}` : undefined}
         {placeholder}
     />
 </span>
-{#if searchResults && searchResults.length !== 0}
-    <ul class="task-dependency-dropdown" bind:this={dropdown} on:mouseleave={() => (searchIndex = null)}>
-        {#each searchResults as searchTask, index}
-            {@const filepath = displayPath(searchTask.taskLocation.path)}
-            <!-- svelte-ignore a11y-click-events-have-key-events -->
-            <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-            <li
-                on:mousedown={() => addTask(searchTask)}
-                class:selected={search !== null && index === searchIndex}
-                on:mouseenter={() => (searchIndex = index)}
-            >
-                <!-- svelte-ignore a11y_no_static_element_interactions -->
-                <div
-                    class={filepath ? 'dependency-name-shared' : 'dependency-name'}
-                    on:mouseenter={(e) => showDescriptionTooltip(e.currentTarget, descriptionTooltipText(searchTask))}
+{#if dropdownOpen}
+    <div class="task-dependency-dropdown" bind:this={dropdown}>
+        <ul class="task-dependency-options" role="listbox" id={listboxId} aria-label={labelText}>
+            {#each searchResults as searchTask, index}
+                {@const filepath = displayPath(searchTask.taskLocation.path)}
+                <!-- svelte-ignore a11y_click_events_have_key_events (keyboard selection is on the combobox) -->
+                <li
+                    id={`${listboxId}-${index}`}
+                    role="option"
+                    aria-selected={index === searchIndex}
+                    on:mousedown|preventDefault
+                    on:click={() => addTask(searchTask)}
+                    class:selected={index === searchIndex}
+                    on:mouseenter={() => (searchIndex = index)}
                 >
-                    [{searchTask.status.symbol}] {descriptionAdjustedForDependencySearch(searchTask)}
-                </div>
-                {#if filepath}
                     <!-- svelte-ignore a11y_no_static_element_interactions -->
                     <div
-                        class="dependency-path"
-                        on:mouseenter={(e) => showDescriptionTooltip(e.currentTarget, filepath)}
+                        class={filepath ? 'dependency-name-shared' : 'dependency-name'}
+                        on:mouseenter={(e) =>
+                            showDescriptionTooltip(e.currentTarget, descriptionTooltipText(searchTask))}
                     >
-                        {filepath}
+                        [{searchTask.status.symbol}] {descriptionAdjustedForDependencySearch(searchTask)}
                     </div>
-                {/if}
-            </li>
-        {/each}
-    </ul>
+                    {#if filepath}
+                        <!-- svelte-ignore a11y_no_static_element_interactions -->
+                        <div
+                            class="dependency-path"
+                            on:mouseenter={(e) => showDescriptionTooltip(e.currentTarget, filepath)}
+                        >
+                            {filepath}
+                        </div>
+                    {/if}
+                </li>
+            {/each}
+        </ul>
+        {#if searchResults.length === 0}
+            <div role="status">{i18n.t('editModal.dependencies.noMatchingTasks')}</div>
+        {/if}
+    </div>
 {/if}
 {#if editableTask[type].length !== 0}
     <div class="task-dependencies-container results-dependency">
@@ -207,29 +225,25 @@
                 <!-- 'mousedown|preventDefault' keeps focus where it is while this button is
                      tapped, so that the focus-dependent padding in TaskModal.scss does not
                      move the modal contents mid-tap. See the longer note in EditTask.svelte. -->
-                <!-- svelte-ignore a11y_consider_explicit_label -->
                 <button
                     on:click={() => removeTask(task)}
                     on:mousedown|preventDefault
                     type="button"
                     class="task-dependency-delete"
+                    aria-label={i18n.t('taskEditor.dependencyDelete', {
+                        task: descriptionAdjustedForDependencySearch(task) + ' (' + task.path + ')',
+                    })}
                 >
-                    <svg
-                        style="display: block; margin: auto;"
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="12"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="4"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        class="lucide lucide-x"
-                    >
-                        <path d="M18 6 6 18" /><path d="m6 6 12 12" />
-                    </svg>
+                    {i18n.t('taskEditor.removeLink')}
                 </button>
             </div>
         {/each}
     </div>
 {/if}
+
+<style>
+    .task-dependency-options {
+        margin: 0;
+        padding: 0;
+    }
+</style>

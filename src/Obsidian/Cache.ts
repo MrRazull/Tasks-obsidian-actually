@@ -44,7 +44,10 @@ export class Cache {
 
     private readonly tasksMutex: Mutex;
     private state: State;
-    private tasks: Task[];
+    // Keep file order and the order inside each Markdown file. Flatten only when
+    // someone asks for a snapshot, not for each file in an indexing batch.
+    private readonly tasksByPath = new Map<string, Task[]>();
+    private snapshot: Task[] | undefined;
 
     private readonly notifySubscribersDebounced = debounce(
         () => this.notifySubscribersNotDebounced(),
@@ -89,8 +92,6 @@ export class Cache {
         this.state = State.Cold;
         this.logger.debug('Cache.constructor(): state = Cold');
 
-        this.tasks = [];
-
         this.loadedAfterFirstResolve = false;
 
         this.subscribeToCache();
@@ -123,7 +124,7 @@ export class Cache {
     }
 
     public getTasks(): Task[] {
-        return this.tasks;
+        return (this.snapshot ??= Array.from(this.tasksByPath.values()).flat());
     }
 
     public getState(): State {
@@ -138,7 +139,7 @@ export class Cache {
     private notifySubscribersNotDebounced(): void {
         this.logger.debug('Cache.notifySubscribersNotDebounced()');
         this.events.triggerCacheUpdate({
-            tasks: this.tasks,
+            tasks: this.getTasks(),
             state: this.state,
         });
     }
@@ -169,7 +170,6 @@ export class Cache {
 
     private subscribeToVault(): void {
         this.logger.debug('Cache.subscribeToVault()');
-        const { useFilenameAsScheduledDate } = getSettings();
 
         const createdEventReference = this.vault.on('create', async (file: TAbstractFile) => {
             if (!(file instanceof TFile)) {
@@ -188,10 +188,8 @@ export class Cache {
             this.logger.debug(`Cache.subscribeToVault.deletedEventReference() ${file.path}`);
 
             await this.tasksMutex.runExclusive(() => {
-                this.tasks = this.tasks.filter((task: Task) => {
-                    return task.path !== file.path;
-                });
-
+                this.tasksByPath.delete(file.path);
+                this.snapshot = undefined;
                 this.notifySubscribers();
             });
         });
@@ -209,10 +207,8 @@ export class Cache {
                 const tasksFile = new TasksFile(file.path, fileCache ?? undefined);
                 const fallbackDate = new Lazy(() => DateFallback.fromPath(file.path));
 
-                this.tasks = this.tasks.map((task: Task): Task => {
-                    if (task.path !== oldPath) {
-                        return task;
-                    }
+                const { useFilenameAsScheduledDate } = getSettings();
+                const renamed = this.tasksByPath.get(oldPath)?.map((task: Task): Task => {
                     const taskLocation = task.taskLocation.fromRenamedFile(tasksFile);
                     if (useFilenameAsScheduledDate) {
                         return DateFallback.updateTaskPath(task, taskLocation, fallbackDate.value);
@@ -222,7 +218,16 @@ export class Cache {
                         taskLocation,
                     });
                 });
-
+                if (renamed) {
+                    // Preserve insertion order on rename, including for tied sort keys.
+                    const entries = Array.from(this.tasksByPath.entries());
+                    this.tasksByPath.clear();
+                    for (const [path, tasks] of entries) {
+                        if (path === oldPath) this.tasksByPath.set(file.path, renamed);
+                        else if (path !== file.path) this.tasksByPath.set(path, tasks);
+                    }
+                }
+                this.snapshot = undefined;
                 this.notifySubscribers();
             });
         });
@@ -232,7 +237,7 @@ export class Cache {
     private subscribeToEvents(): void {
         this.logger.debug('Cache.subscribeToEvents()');
         const requestReference = this.events.onRequestCacheUpdate((handler) => {
-            handler({ tasks: this.tasks, state: this.state });
+            handler({ tasks: this.getTasks(), state: this.state });
         });
         this.eventsEventReferences.push(requestReference);
 
@@ -295,9 +300,7 @@ export class Cache {
 
         this.logger.debug('Cache.indexFile: ' + file.path);
 
-        const oldTasks = this.tasks.filter((task: Task) => {
-            return task.path === file.path;
-        });
+        const oldTasks = this.tasksByPath.get(file.path) ?? [];
 
         const listItems = fileCache.listItems;
         // When there is no list items cache, there are no tasks.
@@ -349,13 +352,10 @@ export class Cache {
         }
         */
 
-        // Remove all tasks from this file from the cache before
-        // adding the ones that are currently in the file.
-        this.tasks = this.tasks.filter((task: Task) => {
-            return task.path !== file.path;
-        });
-
-        this.tasks.push(...newTasks);
+        // Preserve the previous append-on-change ordering without scanning other files.
+        this.tasksByPath.delete(file.path);
+        if (newTasks.length) this.tasksByPath.set(file.path, newTasks);
+        this.snapshot = undefined;
         this.logger.debug('Cache.indexFile: ' + file.path + `: read ${newTasks.length} task(s)`);
 
         if (notifyOnChange) {

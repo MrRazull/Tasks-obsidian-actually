@@ -43,5 +43,10 @@ describe('definition of public Api', () => {
 
         await publicApi.editTaskLineModal(taskLine);
         expect(editTaskLineModal).toHaveBeenCalledWith(app, taskLine, tasks, expect.any(Function));
+        const context = { sourcePath: 'Daily/2026-12-12.md', allowDependencyEdits: true };
+        await publicApi.editTaskLineModal(taskLine, context);
+        expect(editTaskLineModal).toHaveBeenLastCalledWith(app, taskLine, tasks, expect.any(Function), {
+            sourcePath: context.sourcePath,
+        });
     });
 });

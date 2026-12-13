@@ -165,12 +165,15 @@ export abstract class QueryResultsRendererBase {
      * @private
      */
     private async addTreeTaskList(listItems: ListItem[]): Promise<void> {
+        // Each recursion level has its own sibling list. Most flat lists need no set.
+        let siblings: Set<ListItem> | undefined;
+        const contains = (parent: ListItem) => (siblings ??= new Set(listItems)).has(parent);
         for (const [listItemIndex, listItem] of listItems.entries()) {
             if (this.alreadyAdded(listItem)) {
                 continue;
             }
 
-            if (this.willBeAddedLater(listItem, listItems)) {
+            if (this.willBeAddedLater(listItem, contains)) {
                 continue;
             }
 
@@ -194,7 +197,7 @@ export abstract class QueryResultsRendererBase {
         }
     }
 
-    private willBeAddedLater(listItem: ListItem, listItems: ListItem[]) {
+    private willBeAddedLater(listItem: ListItem, contains: (parent: ListItem) => boolean) {
         const closestParentTask = listItem.findClosestParentTask();
         if (!closestParentTask) {
             return false;
@@ -203,7 +206,7 @@ export abstract class QueryResultsRendererBase {
         if (!this.addedListItems.has(closestParentTask)) {
             // This task is a direct or indirect child of another task that we are waiting to draw,
             // so don't draw it yet, it will be done recursively later.
-            if (listItems.includes(closestParentTask)) {
+            if (contains(closestParentTask)) {
                 return true;
             }
         }

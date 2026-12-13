@@ -67,6 +67,36 @@ describe('TaskPlanningModal', () => {
         applyTaskLineChangesMock.mockResolvedValue(undoMock);
     });
 
+    it('offers the manual link action for a real task and leaves planning open after cancellation', async () => {
+        const task = new TaskBuilder()
+            .description('Plan this')
+            .path('Plan.md')
+            .lineNumber(2)
+            .dueDate(moment().format('YYYY-MM-DD'))
+            .build();
+        const host = makeHost([task]);
+        const link = vi.fn(async () => false);
+        Object.assign(host.app, {
+            plugins: { plugins: { 'obsidian-kanban': { cardNavigation: { canLink: () => true, link } } } },
+        });
+        const modal = await openModal(host);
+        modal.close = vi.fn();
+        try {
+            const button = modal.contentEl.querySelector<HTMLButtonElement>('.tasks-planning-link-board')!;
+            expect(button.getAttribute('aria-label')).toBe('Link to board');
+            expect(link).not.toHaveBeenCalled();
+            button.click();
+            await waitFor(() => expect(button.disabled).toBe(false));
+            expect(link).toHaveBeenCalledExactlyOnceWith('Plan.md', task.originalMarkdown, 2);
+            expect(modal.close).not.toHaveBeenCalled();
+            link.mockResolvedValue(true);
+            button.click();
+            await waitFor(() => expect(modal.close).toHaveBeenCalledOnce());
+        } finally {
+            modal.onClose();
+        }
+    });
+
     it('renders actual Today and waiting sections plus read-only recurrence predictions', async () => {
         const blocker = new TaskBuilder().description('blocker').id('blocker').build();
         const waiting = new TaskBuilder().description('waiting task').dependsOn(['blocker']).build();

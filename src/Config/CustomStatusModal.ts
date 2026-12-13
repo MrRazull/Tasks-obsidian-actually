@@ -1,4 +1,4 @@
-import { ButtonComponent, Modal, Notice, Setting, TextComponent } from 'obsidian';
+import { ButtonComponent, Modal, Setting, TextComponent } from 'obsidian';
 import type { Plugin } from 'obsidian';
 import { StatusConfiguration, StatusType } from '../Statuses/StatusConfiguration';
 import { StatusValidator } from '../Statuses/StatusValidator';
@@ -54,8 +54,9 @@ export class CustomStatusModal extends Modal {
 
         contentEl.empty();
 
-        const settingDiv = contentEl.createDiv();
-        //const title = this.title ?? '...';
+        const settingDiv = contentEl.createDiv({ cls: 'tasks-status-editor' });
+        const isNew = !this.isCoreStatus && !this.statusSymbol && !this.statusName && !this.statusNextSymbol;
+        if (isNew) this.setTitle(i18n.t('settings.statuses.buttons.addStatus'));
 
         let statusSymbolText: TextComponent;
         new Setting(settingDiv)
@@ -63,15 +64,24 @@ export class CustomStatusModal extends Modal {
             .setDesc(i18n.t('modals.customStatusModal.editStatusSymbol.description'))
             .addText((text) => {
                 statusSymbolText = text;
+                text.inputEl.setAttribute('aria-label', i18n.t('modals.customStatusModal.editStatusSymbol.name'));
                 text.setValue(this.statusSymbol).onChange((v) => {
                     this.statusSymbol = v;
-                    CustomStatusModal.setValid(text, validator.validateSymbol(this.statusConfiguration()));
+                    CustomStatusModal.setValid(
+                        text,
+                        validator.validateSymbol(this.statusConfiguration()),
+                        'editStatusSymbol',
+                    );
                 });
             })
             .setDisabled(this.isCoreStatus)
-            .then((_setting) => {
-                // Show any error if the initial value loaded is incorrect.
-                CustomStatusModal.setValid(statusSymbolText, validator.validateSymbol(this.statusConfiguration()));
+            .then(() => {
+                if (!isNew)
+                    CustomStatusModal.setValid(
+                        statusSymbolText,
+                        validator.validateSymbol(this.statusConfiguration()),
+                        'editStatusSymbol',
+                    );
             });
 
         let statusNameText: TextComponent;
@@ -80,13 +90,23 @@ export class CustomStatusModal extends Modal {
             .setDesc(i18n.t('modals.customStatusModal.editStatusName.description'))
             .addText((text) => {
                 statusNameText = text;
+                text.inputEl.setAttribute('aria-label', i18n.t('modals.customStatusModal.editStatusName.name'));
                 text.setValue(this.statusName).onChange((v) => {
                     this.statusName = v;
-                    CustomStatusModal.setValid(text, validator.validateName(this.statusConfiguration()));
+                    CustomStatusModal.setValid(
+                        text,
+                        validator.validateName(this.statusConfiguration()),
+                        'editStatusName',
+                    );
                 });
             })
-            .then((_setting) => {
-                CustomStatusModal.setValid(statusNameText, validator.validateName(this.statusConfiguration()));
+            .then(() => {
+                if (!isNew)
+                    CustomStatusModal.setValid(
+                        statusNameText,
+                        validator.validateName(this.statusConfiguration()),
+                        'editStatusName',
+                    );
             });
 
         let statusNextSymbolText: TextComponent;
@@ -95,16 +115,23 @@ export class CustomStatusModal extends Modal {
             .setDesc(i18n.t('modals.customStatusModal.editNextStatusSymbol.description'))
             .addText((text) => {
                 statusNextSymbolText = text;
+                text.inputEl.setAttribute('aria-label', i18n.t('modals.customStatusModal.editNextStatusSymbol.name'));
                 text.setValue(this.statusNextSymbol).onChange((v) => {
                     this.statusNextSymbol = v;
-                    CustomStatusModal.setValid(text, validator.validateNextSymbol(this.statusConfiguration()));
+                    CustomStatusModal.setValid(
+                        text,
+                        validator.validateNextSymbol(this.statusConfiguration()),
+                        'editNextStatusSymbol',
+                    );
                 });
             })
-            .then((_setting) => {
-                CustomStatusModal.setValid(
-                    statusNextSymbolText,
-                    validator.validateNextSymbol(this.statusConfiguration()),
-                );
+            .then(() => {
+                if (!isNew)
+                    CustomStatusModal.setValid(
+                        statusNextSymbolText,
+                        validator.validateNextSymbol(this.statusConfiguration()),
+                        'editNextStatusSymbol',
+                    );
             });
 
         new Setting(settingDiv)
@@ -119,9 +146,16 @@ export class CustomStatusModal extends Modal {
                     StatusType.CANCELLED,
                     StatusType.NON_TASK,
                 ];
-                types.forEach((s) => {
-                    dropdown.addOption(s, s);
-                });
+                const typeLabels: Partial<Record<StatusType, string>> = {
+                    [StatusType.TODO]: i18n.t('taskEditor.standardStatus.todo'),
+                    [StatusType.IN_PROGRESS]: i18n.t('taskEditor.standardStatus.inProgress'),
+                    [StatusType.ON_HOLD]: i18n.t('modals.customStatusModal.onHold'),
+                    [StatusType.DONE]: i18n.t('taskEditor.standardStatus.done'),
+                    [StatusType.CANCELLED]: i18n.t('taskEditor.standardStatus.cancelled'),
+                    [StatusType.NON_TASK]: i18n.t('modals.customStatusModal.nonTask'),
+                };
+                dropdown.selectEl.setAttribute('aria-label', i18n.t('modals.customStatusModal.editStatusType.name'));
+                types.forEach((s) => dropdown.addOption(s, typeLabels[s] ?? s));
                 dropdown.setValue(this.type).onChange((v) => {
                     this.type = Status.getTypeFromStatusTypeString(v);
                 });
@@ -149,11 +183,17 @@ export class CustomStatusModal extends Modal {
             .setButtonText(i18n.t('common.save'))
             .setCta()
             .onClick(() => {
-                const errors = validator.validate(this.statusConfiguration());
-                if (errors.length > 0) {
-                    const message =
-                        errors.join('\n') + '\n\n' + i18n.t('modals.customStatusModal.fixErrorsBeforeSaving');
-                    new Notice(message);
+                const config = this.statusConfiguration();
+                CustomStatusModal.setValid(statusSymbolText, validator.validateSymbol(config), 'editStatusSymbol');
+                CustomStatusModal.setValid(statusNameText, validator.validateName(config), 'editStatusName');
+                CustomStatusModal.setValid(
+                    statusNextSymbolText,
+                    validator.validateNextSymbol(config),
+                    'editNextStatusSymbol',
+                );
+                const firstError = settingDiv.querySelector<HTMLInputElement>('input[aria-invalid="true"]');
+                if (firstError) {
+                    firstError.focus();
                     return;
                 }
                 this.saved = true;
@@ -161,30 +201,34 @@ export class CustomStatusModal extends Modal {
             });
     }
 
-    // updateTitle(admonitionPreview: HTMLElement, title: string) {
-    //     let titleSpan = admonitionPreview.querySelector('.admonition-title-content');
-    //     let iconEl = admonitionPreview.querySelector('.admonition-title-icon');
-    //     titleSpan.textContent = title;
-    //     titleSpan.prepend(iconEl);
-    // }
     onOpen() {
         this.display();
     }
 
-    static setValidationError(textInput: TextComponent) {
-        textInput.inputEl.addClass('tasks-settings-is-invalid');
-    }
-
-    static removeValidationError(textInput: TextComponent) {
-        textInput.inputEl.removeClass('tasks-settings-is-invalid');
-    }
-
-    private static setValid(text: TextComponent, messages: string[]) {
-        const valid = messages.length === 0;
-        if (valid) {
-            CustomStatusModal.removeValidationError(text);
+    private static setValid(
+        text: TextComponent,
+        messages: string[],
+        key: 'editStatusSymbol' | 'editStatusName' | 'editNextStatusSymbol',
+    ) {
+        const input = text.inputEl;
+        const id = 'tasks-status-error-' + key;
+        const info = input.closest('.setting-item')?.querySelector<HTMLElement>('.setting-item-info');
+        const error =
+            info?.querySelector<HTMLElement>('.tasks-preferences-error') ??
+            info?.createDiv({ cls: 'tasks-preferences-error', attr: { role: 'status', id } });
+        const invalid = messages.length > 0;
+        input.classList.toggle('tasks-settings-is-invalid', invalid);
+        input.setAttribute('aria-invalid', String(invalid));
+        if (invalid) {
+            input.setAttribute('aria-errormessage', id);
+            error?.setText(
+                key === 'editStatusName'
+                    ? i18n.t('modals.customStatusModal.invalidName')
+                    : i18n.t('modals.customStatusModal.invalidSymbol'),
+            );
         } else {
-            CustomStatusModal.setValidationError(text);
+            input.removeAttribute('aria-errormessage');
+            error?.empty();
         }
     }
 }

@@ -1,5 +1,6 @@
 import { Editor, EditorSuggest, MarkdownView, Menu, Notice, Plugin, TFile } from 'obsidian';
 import type { EditorPosition, EditorSuggestContext, EditorSuggestTriggerInfo } from 'obsidian';
+import { addBoardMenu } from '../Commands/BoardTask';
 import { getSettings } from '../Config/Settings';
 import { i18n } from '../i18n/i18n';
 import { applyTaskDateRulesToLine, inferDiaryDate } from './TaskDateRules';
@@ -55,10 +56,11 @@ export function registerTaskCapture(plugin: Plugin): void {
         }),
     );
     plugin.registerEvent(
-        app.workspace.on('editor-menu', (menu, _editor, info) => {
+        app.workspace.on('editor-menu', (menu, editor, info) => {
             const file = info.file;
             if (file && file.extension === 'md') {
                 addCreatedDateMenu(menu, file, app);
+                addBoardMenu(app, menu, editor, file);
             }
         }),
     );

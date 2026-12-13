@@ -48,6 +48,10 @@ export class QueryResultsRenderer {
     public filteredQueryResult: QueryResult;
     private _filterString: string = '';
     private _filterIsInvalid = false;
+    private includeBeforeLimit = false;
+    private activeContent?: HTMLDivElement;
+    // The toolbar text can be newer than the committed result during its debounce.
+    private draftFilter?: string;
 
     private readonly renderMarkdown: (
         app: App,
@@ -146,19 +150,38 @@ export class QueryResultsRenderer {
     }
 
     public async render(state: State, tasks: Task[], content: HTMLDivElement) {
+        const previousInput = this.activeContent?.querySelector<HTMLInputElement>('.plugin-tasks-toolbar input');
+        this.activeContent = content;
+        if (this.draftFilter !== undefined) this._filterString = this.draftFilter;
         this.performSearch(tasks);
         this.addToolbar(content);
         if (this.shouldShowFilterEmptyState()) {
             this.addFilterEmptyState(content);
-            return;
+        } else {
+            await this.renderQueryResult(state, this.filteredQueryResult, content);
         }
-        await this.renderQueryResult(state, this.filteredQueryResult, content);
+
+        // If a refresh landed while typing, move the caret with the toolbar.
+        if (
+            previousInput &&
+            previousInput.ownerDocument.activeElement === previousInput &&
+            this.activeContent === content
+        ) {
+            const input = content.querySelector<HTMLInputElement>('.plugin-tasks-toolbar input');
+            input?.focus({ preventScroll: true });
+            input?.setSelectionRange(
+                previousInput.selectionStart,
+                previousInput.selectionEnd,
+                previousInput.selectionDirection ?? undefined,
+            );
+        }
     }
 
     private performSearch(tasks: Task[]) {
         const measureSearch = new PerformanceTracker(`Search: ${this.query.queryId} - ${this.filePath}`);
         measureSearch.start();
         this.queryResult = this.query.applyQueryToTasks(tasks);
+        if (!this.queryResult.beforeLimit) this.includeBeforeLimit = false;
         this.filterResults();
         measureSearch.finish();
     }
@@ -190,8 +213,15 @@ export class QueryResultsRenderer {
                       this.query,
                   );
         htmlRenderer.content = content;
+        htmlRenderer.hasDescriptionFilter = this._filterString !== '' && !this._filterIsInvalid;
+        htmlRenderer.hasDisplayLimit = !!this.queryResult.beforeLimit;
         await htmlRenderer.renderQuery(state, queryResult);
+        if (queryResult === this.filteredQueryResult && htmlRenderer.hasDescriptionFilter) {
+            // A tree can include unmatched children, and a task may occur in multiple groups.
+            this.setCopyLabel(content, htmlRenderer.renderedTaskCount);
+        }
         measureRender.finish();
+        return htmlRenderer.renderedTaskCount;
     }
 
     private addToolbar(content: HTMLDivElement) {
@@ -203,6 +233,7 @@ export class QueryResultsRenderer {
         toolbar.classList.add('plugin-tasks-toolbar');
         const searchBox = this.addSearchBox(toolbar, content);
         this.addCopyButton(toolbar, searchBox);
+        this.updateFilterToolbarState(content);
     }
 
     private addSearchBox(toolbar: HTMLDivElement, content: HTMLDivElement) {
@@ -224,35 +255,79 @@ export class QueryResultsRenderer {
         clearButton.setAttribute('aria-label', clearFilterLabel);
         setTooltip(clearButton, clearFilterLabel);
 
+        const scope = this.queryResult.beforeLimit ? toolbar.createEl('button') : undefined;
+        if (scope) {
+            scope.type = 'button';
+            scope.classList.add('plugin-tasks-toolbar-scope');
+        }
         const feedback = toolbar.createSpan();
         feedback.classList.add('plugin-tasks-toolbar-filter-status');
         feedback.setAttribute('aria-live', 'polite');
         clearButton.hidden = searchBox.value === '';
 
         searchBox.addEventListener('input', () => {
+            this.draftFilter = searchBox.value;
+            // While a new list is rendering, the focused toolbar can still be the old one.
+            if (content !== this.activeContent) {
+                const current = this.activeContent?.querySelector<HTMLInputElement>('.plugin-tasks-toolbar input');
+                if (current) {
+                    current.value = searchBox.value;
+                    current.dispatchEvent(new Event('input'));
+                }
+                return;
+            }
             clearButton.hidden = searchBox.value === '';
             searchBox.removeAttribute('aria-invalid');
             feedback.removeAttribute('role');
             feedback.setAttribute('aria-live', 'polite');
             feedback.textContent = '';
+            this.setCopyLabel(content);
+            if (scope) scope.hidden = !searchBox.value.trim();
+            if (!searchBox.value) this.includeBeforeLimit = false;
         });
         const doSearch = async () => {
+            if (content !== this.activeContent) return;
             const filterString = searchBox.value;
             await this.applySearchBoxFilterAndRerender(filterString, content);
         };
-        searchBox.addEventListener('input', debounce(doSearch, 500, true));
+        const delayedSearch = debounce(doSearch, 500, true);
+        searchBox.addEventListener('input', delayedSearch);
+        searchBox.addEventListener('keydown', (event) => {
+            if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+            if (event.key === 'Escape' && searchBox.value) {
+                event.preventDefault();
+                event.stopPropagation();
+                clearButton.click();
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                event.stopPropagation();
+                delayedSearch.cancel();
+                void doSearch();
+            }
+        });
+        scope?.addEventListener('click', () => {
+            delayedSearch.cancel();
+            this.includeBeforeLimit = !this.includeBeforeLimit;
+            void doSearch();
+        });
 
         clearButton.addEventListener('click', () => {
+            delayedSearch.cancel();
             searchBox.value = '';
+            if (content !== this.activeContent) {
+                searchBox.dispatchEvent(new Event('input'));
+                return;
+            }
             void this.applySearchBoxFilterAndRerender('', content).then(() => searchBox.focus());
         });
 
-        this.updateFilterToolbarState(content);
         return searchBox;
     }
 
     public async applySearchBoxFilterAndRerender(filterString: string, content: HTMLDivElement) {
         this._filterString = filterString;
+        this.draftFilter = filterString;
+        if (!filterString || !this.queryResult.beforeLimit) this.includeBeforeLimit = false;
 
         this.filterResults();
         this.updateFilterToolbarState(content);
@@ -274,7 +349,18 @@ export class QueryResultsRenderer {
             return;
         }
 
-        await this.renderQueryResult(State.Warm, this.filteredQueryResult, content);
+        // Filter changes may overlap while a Markdown component is awaiting work.
+        // Build each list in isolation and publish only the current result.
+        const result = this.filteredQueryResult;
+        const staging = content.cloneNode(false) as HTMLDivElement;
+        const copiedRows = await this.renderQueryResult(State.Warm, result, staging);
+        if (result === this.filteredQueryResult) {
+            while (staging.firstChild) content.appendChild(staging.firstChild);
+            const input = content.querySelector<HTMLInputElement>('.plugin-tasks-toolbar input');
+            if (input && filterString && !this._filterIsInvalid) {
+                this.setCopyLabel(content, copiedRows);
+            }
+        }
     }
 
     private filterResults() {
@@ -295,7 +381,14 @@ export class QueryResultsRenderer {
         }
 
         const { filter } = new DescriptionField().createFilterOrErrorMessage('description includes ' + filterString);
-        return filter ? this.queryResult.applyFilter(filter) : null;
+        if (!filter) return null;
+        try {
+            return this.queryResult.applyFilter(filter, this.includeBeforeLimit);
+        } catch {
+            // A custom grouper can fail on a task that was originally beyond the limit.
+            // Never copy unfiltered data as a fallback.
+            return null;
+        }
     }
 
     private updateFilterToolbarState(content: HTMLDivElement): void {
@@ -307,6 +400,14 @@ export class QueryResultsRenderer {
         }
 
         clearButton.hidden = searchBox.value === '';
+        const scope = content.querySelector<HTMLButtonElement>('.plugin-tasks-toolbar-scope');
+        if (scope) {
+            scope.hidden = !searchBox.value.trim();
+            scope.textContent = i18n.t(
+                this.includeBeforeLimit ? 'query.toolbar.searchShownOnly' : 'query.toolbar.searchBeforeLimit',
+            );
+        }
+        this.setCopyLabel(content);
         if (this._filterIsInvalid) {
             searchBox.setAttribute('aria-invalid', 'true');
             feedback.setAttribute('role', 'alert');
@@ -318,37 +419,61 @@ export class QueryResultsRenderer {
         searchBox.removeAttribute('aria-invalid');
         feedback.setAttribute('aria-live', 'polite');
         feedback.setAttribute('role', 'status');
-        const shownTaskCount = this.queryResult.totalTasksCount;
-        if (this._filterString !== '' && (shownTaskCount > 0 || this.queryResult.totalTasksCountBeforeLimit > 0)) {
-            feedback.textContent = i18n.t('query.toolbar.matchesAmongShown', {
-                matches: this.filteredQueryResult.totalTasksCount,
-                shown: shownTaskCount,
-            });
-        } else {
-            feedback.textContent = '';
+        const total = this.queryResult.totalTasksCountBeforeLimit;
+        const shown = this.queryResult.totalTasksCount;
+        const matches = this.filteredQueryResult.totalTasksCount;
+        feedback.textContent = '';
+        if (!this._filterString || !total || this.query.queryLayoutOptions.hideTaskCount) return;
+        feedback.textContent = this.includeBeforeLimit
+            ? i18n.t('query.toolbar.matchesBeforeLimit', { matches, total })
+            : i18n.t('query.toolbar.matchesAmongShown', { matches, shown });
+        if (this.queryResult.beforeLimit && !this.includeBeforeLimit) {
+            feedback.textContent += ' · ' + i18n.t('query.toolbar.beforeLimit', { total });
         }
+    }
+
+    private setCopyLabel(content: HTMLDivElement, total?: number) {
+        const button = content.querySelector<HTMLButtonElement>('.plugin-tasks-toolbar-copy-results');
+        if (!button) return;
+        const label =
+            total !== undefined && !this.query.queryLayoutOptions.hideTaskCount
+                ? i18n.t('query.toolbar.copyCount', { total })
+                : i18n.t('query.toolbar.copyResults');
+        const caption = button.querySelector('.tasks-copy-caption');
+        if (caption) {
+            const count = total !== undefined && !this.query.queryLayoutOptions.hideTaskCount ? ' · ' + total : '';
+            caption.textContent = i18n.t('query.toolbar.copyShort') + count;
+        }
+        if (button.getAttribute('aria-label') === label) return;
+        button.setAttribute('aria-label', label);
+        setTooltip(button, label);
     }
 
     private shouldShowFilterEmptyState(): boolean {
         return (
             this._filterString !== '' &&
             !this._filterIsInvalid &&
-            this.queryResult.totalTasksCount > 0 &&
+            this.queryResult.totalTasksCountBeforeLimit > 0 &&
             this.filteredQueryResult.totalTasksCount === 0
         );
     }
 
     private addFilterEmptyState(content: HTMLDivElement): void {
+        this.setCopyLabel(content, 0);
         content.createDiv({
             cls: 'plugin-tasks-filter-empty',
-            text: i18n.t('query.toolbar.filterNoMatches'),
+            text: i18n.t(
+                this.includeBeforeLimit ? 'query.toolbar.noMatchesBeforeLimit' : 'query.toolbar.filterNoMatches',
+            ),
         });
     }
 
     private addCopyButton(toolbar: HTMLDivElement, searchBox: HTMLInputElement) {
         const copyButton = toolbar.createEl('button');
         copyButton.classList.add('plugin-tasks-toolbar-copy-results');
+        copyButton.type = 'button';
         setIcon(copyButton, 'lucide-copy');
+        copyButton.createSpan({ cls: 'tasks-copy-caption', text: i18n.t('query.toolbar.copyShort') });
         const copyResultsLabel = i18n.t('query.toolbar.copyResults');
         setTooltip(copyButton, copyResultsLabel);
         copyButton.setAttribute('aria-label', copyResultsLabel);

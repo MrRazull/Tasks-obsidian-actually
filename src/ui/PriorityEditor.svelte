@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { i18n } from '../i18n/i18n';
     import { TASK_FORMATS } from '../Config/Settings';
 
     export let priority: string;
@@ -17,42 +18,42 @@
     }[] = [
         {
             value: 'lowest',
-            label: 'Lowest',
+            label: i18n.t('taskEditor.priorities.lowest'),
             symbol: prioritySymbols.Lowest,
             accessKey: 'o',
             accessKeyIndex: 1,
         },
         {
             value: 'low',
-            label: 'Low',
+            label: i18n.t('taskEditor.priorities.low'),
             symbol: prioritySymbols.Low,
             accessKey: 'l',
             accessKeyIndex: 0,
         },
         {
             value: 'none',
-            label: 'Normal',
+            label: i18n.t('taskEditor.priorities.none'),
             symbol: prioritySymbols.None,
             accessKey: 'n',
             accessKeyIndex: 0,
         },
         {
             value: 'medium',
-            label: 'Medium',
+            label: i18n.t('taskEditor.priorities.medium'),
             symbol: prioritySymbols.Medium,
             accessKey: 'm',
             accessKeyIndex: 0,
         },
         {
             value: 'high',
-            label: 'High',
+            label: i18n.t('taskEditor.priorities.high'),
             symbol: prioritySymbols.High,
             accessKey: 'h',
             accessKeyIndex: 0,
         },
         {
             value: 'highest',
-            label: 'Highest',
+            label: i18n.t('taskEditor.priorities.highest'),
             symbol: prioritySymbols.Highest,
             accessKey: 'i',
             accessKeyIndex: 1,
@@ -60,13 +61,17 @@
     ];
 </script>
 
-<label for="priority-{priority}" id="priority">Priority</label>
+<label for="priority-{priority}" id="priority">{i18n.t('taskEditor.priority')}</label>
 {#each priorityOptions as { value, label, symbol, accessKey, accessKeyIndex }}
     <div class="task-modal-priority-option-container">
         <!-- svelte-ignore a11y-accesskey -->
         <input type="radio" id="priority-{value}" {value} bind:group={priority} accesskey={accesskey(accessKey)} />
         <label for="priority-{value}">
-            {#if withAccessKeys}
+            {#if withAccessKeys && label[accessKeyIndex]?.toLowerCase() !== accessKey}
+                <span>{label}</span><span class="tasks-modal-keyhint">
+                    (<span class="accesskey">{accessKey}</span>)</span
+                >
+            {:else if withAccessKeys}
                 <span>{label.substring(0, accessKeyIndex)}</span><span class="accesskey"
                     >{label.substring(accessKeyIndex, accessKeyIndex + 1)}</span
                 ><span>{label.substring(accessKeyIndex + 1)}</span>

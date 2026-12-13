@@ -2,6 +2,8 @@ import { type App, type EventRef, Modal, Notice, setIcon } from 'obsidian';
 import type { Task } from '../Task/Task';
 import { applyTaskLineChanges } from '../Obsidian/TaskLineChanges';
 import { openTaskAtSourceLocation } from '../ui/QuickSearchTasksModal';
+import { boardActionFor, boardActionLabel, runBoardButton } from '../ui/BoardNavigation';
+import { i18n } from '../i18n/i18n';
 import { ObsidianLocalStorageProvider } from '../Config/ObsidianLocalStorageProvider';
 import { Occurrence } from '../Task/Occurrence';
 import { PlanningStorage } from './PlanningStorage';
@@ -163,7 +165,7 @@ export class TaskPlanningModal extends Modal {
                 });
             }
             this.appendTaskMetadata(row, item.task);
-            row.appendChild(this.openTaskButton(item.task));
+            this.appendNavigation(row, item.task);
         }
     }
 
@@ -391,7 +393,7 @@ export class TaskPlanningModal extends Modal {
                 text: `${task.path} · ${planningText('recurrence')}: ${task.recurrenceRule}`,
                 cls: 'tasks-planning-muted',
             });
-            row.appendChild(this.openTaskButton(task));
+            this.appendNavigation(row, task);
             if (!task.isDone && task.recurrence) this.renderRecurrenceActions(row, task);
         }
 
@@ -505,22 +507,34 @@ export class TaskPlanningModal extends Modal {
             const row = group.createDiv({ cls: 'tasks-planning-task-row' });
             row.createDiv({ text: task.descriptionWithoutTags, cls: 'tasks-planning-task-name' });
             this.appendTaskMetadata(row, task);
-            row.appendChild(this.openTaskButton(task));
+            this.appendNavigation(row, task);
         }
     }
 
     private appendTaskMetadata(row: HTMLElement, task: Task): void {
         const details: string[] = [task.path];
         if (task.dueDate) details.push(`${planningText('dueDate')}: ${task.dueDate.format('YYYY-MM-DD')}`);
-        if (task.scheduledDate)
-            details.push(`${planningText('scheduledDate')}: ${task.scheduledDate.format('YYYY-MM-DD')}`);
+        if (task.scheduledDate) {
+            const inferred = task.scheduledDateIsInferred ? ` (${i18n.t('quickSearch.inferredDate')})` : '';
+            details.push(`${planningText('scheduledDate')}: ${task.scheduledDate.format('YYYY-MM-DD')}${inferred}`);
+        }
         row.createDiv({ text: details.join(' · '), cls: 'tasks-planning-muted' });
     }
 
-    private openTaskButton(task: Task): HTMLButtonElement {
-        return this.createButton(planningText('openTask'), 'file-text', () => {
-            void openTaskAtSourceLocation(task, this.host.app);
-        });
+    private appendNavigation(row: HTMLElement, task: Task): void {
+        const actions = row.createDiv({ cls: 'tasks-planning-navigation' });
+        actions.appendChild(
+            this.createButton(planningText('openTask'), 'file-text', () => {
+                void openTaskAtSourceLocation(task, this.host.app);
+            }),
+        );
+        const action = boardActionFor(this.host.app, task);
+        if (!action) return;
+        const board = this.createButton(boardActionLabel(action), action === 'open' ? 'columns-3' : 'link-2', () =>
+            runBoardButton(board, this.host.app, task, action, () => this.close()),
+        );
+        board.classList.add(action === 'open' ? 'tasks-planning-board' : 'tasks-planning-link-board');
+        actions.appendChild(board);
     }
 
     private createButton(label: string, icon: string, onClick: () => void | Promise<void>): HTMLButtonElement {

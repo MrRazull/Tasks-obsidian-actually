@@ -1,11 +1,15 @@
 <form class="tasks-modal">
   <section class="tasks-modal-description-section">
-    <label for="description">
-      Descrip
-      <span class="accesskey">t</span>
-      ion
-    </label>
+    <div class="tasks-modal-heading-row">
+      <label for="description">
+        Descrip
+        <span class="accesskey">t</span>
+        ion
+      </label>
+      <!---->
+    </div>
     <textarea
+      aria-required="true"
       id="description"
       class="tasks-modal-description"
       placeholder="Take out the trash"
@@ -22,7 +26,7 @@
           type="text"
           id="scheduled"
           class="tasks-modal-date-input tasks-modal-error"
-          placeholder="e.g. tomorrow or 2027-04-11"
+          placeholder="e.g. tomorrow"
           aria-invalid="true"
           aria-describedby="date-editor-message-scheduled"
           accesskey="s" />
@@ -47,7 +51,10 @@
             aria-label="Scheduled tomorrow">
             Tomorrow
           </button>
+          <button type="button" class="tasks-modal-date-clear" aria-label="Clear Scheduled date">Clear</button>
+          <!---->
         </div>
+        <!---->
         <!---->
         <!---->
       </div>
@@ -61,11 +68,10 @@
           type="text"
           id="due"
           class="tasks-modal-date-input"
-          placeholder="e.g. tomorrow or 2027-04-11"
+          placeholder="e.g. tomorrow"
           aria-invalid="false"
           accesskey="d" />
         <div class="tasks-modal-parsed-date">
-          📅
           <input
             class="tasks-modal-date-editor-picker"
             type="date"
@@ -88,6 +94,7 @@
             aria-label="Due tomorrow">
             Tomorrow
           </button>
+          <!---->
         </div>
         <!---->
         <!---->
@@ -107,7 +114,7 @@
   <!---->
   <details id="tasks-modal-additional-fields" class="tasks-modal-additional-fields" open="">
     <summary>
-      <span>Additional fields</span>
+      <span>Priority, status and repeat</span>
       <span class="tasks-modal-additional-fields-meta">
         <span class="tasks-modal-additional-fields-count">1 filled</span>
         <!---->
@@ -190,7 +197,7 @@
         </section>
         <!---->
         <section class="tasks-modal-status-section">
-          <label for="status" id="status">
+          <label for="status-type" id="status">
             Stat
             <span class="accesskey">u</span>
             s
@@ -243,11 +250,10 @@
           type="text"
           id="start"
           class="tasks-modal-date-input"
-          placeholder="e.g. tomorrow or 2027-04-11"
+          placeholder="e.g. tomorrow"
           aria-invalid="false"
           accesskey="a" />
         <div class="tasks-modal-parsed-date">
-          🛫
           <input
             class="tasks-modal-date-editor-picker"
             type="date"
@@ -260,42 +266,67 @@
       </section>
       <!---->
       <!---->
+    </div>
+  </details>
+  <!---->
+  <details id="tasks-modal-links" class="tasks-modal-additional-fields">
+    <summary>
+      <span>Dependencies</span>
+      <!---->
+      <span class="tasks-modal-additional-fields-chevron" aria-hidden="true">›</span>
+    </summary>
+    <div class="tasks-modal-additional-fields-content">
       <section class="tasks-modal-dependencies-section">
         <!---->
-        <label for="blockedBy">
-          <span class="accesskey">B</span>
-          efore this
+        <label for="before_this">
+          What must
+          <span class="accesskey">b</span>
+          e done first
         </label>
         <span>
           <input
             class="tasks-modal-dependency-input"
             type="text"
+            role="combobox"
+            aria-autocomplete="list"
             accesskey="b"
             id="before_this"
-            placeholder="Search for tasks that the task being edited depends on..." />
+            aria-expanded="false"
+            placeholder="Find a prerequisite" />
         </span>
         <!---->
         <!---->
         <!---->
-        <label for="blocking">
-          Aft
+        <label for="after_this">
+          Tasks waiting for this on
           <span class="accesskey">e</span>
-          r this
         </label>
         <span>
           <input
             class="tasks-modal-dependency-input"
             type="text"
+            role="combobox"
+            aria-autocomplete="list"
             accesskey="e"
             id="after_this"
-            placeholder="Search for tasks that depend on this task being done..." />
+            aria-expanded="false"
+            placeholder="Find a dependent task" />
         </span>
         <!---->
         <!---->
         <!---->
         <!---->
       </section>
+    </div>
+  </details>
+  <!---->
+  <details id="tasks-modal-history" class="tasks-modal-additional-fields">
+    <summary>
+      <span>Task history</span>
       <!---->
+      <span class="tasks-modal-additional-fields-chevron" aria-hidden="true">›</span>
+    </summary>
+    <div class="tasks-modal-additional-fields-content">
       <section class="tasks-modal-optional-dates-section">
         <label for="created">
           <span class="accesskey">C</span>
@@ -305,11 +336,10 @@
           type="text"
           id="created"
           class="tasks-modal-date-input"
-          placeholder="e.g. tomorrow or 2027-04-11"
+          placeholder="e.g. tomorrow"
           aria-invalid="false"
           accesskey="c" />
         <div class="tasks-modal-parsed-date">
-          ➕
           <input
             class="tasks-modal-date-editor-picker"
             type="date"
@@ -328,11 +358,10 @@
           type="text"
           id="done"
           class="tasks-modal-date-input"
-          placeholder="e.g. tomorrow or 2027-04-11"
+          placeholder="e.g. tomorrow"
           aria-invalid="false"
           accesskey="x" />
         <div class="tasks-modal-parsed-date">
-          ✅
           <input
             class="tasks-modal-date-editor-picker"
             type="date"
@@ -351,11 +380,10 @@
           type="text"
           id="cancelled"
           class="tasks-modal-date-input"
-          placeholder="e.g. tomorrow or 2027-04-11"
+          placeholder="e.g. tomorrow"
           aria-invalid="false"
           accesskey="-" />
         <div class="tasks-modal-parsed-date">
-          ❌
           <input
             class="tasks-modal-date-editor-picker"
             type="date"
@@ -366,11 +394,13 @@
         <!---->
         <!---->
       </section>
-      <!---->
     </div>
   </details>
   <!---->
+  <!---->
   <section class="tasks-modal-button-section">
+    <button class="tasks-modal-fix-error" type="button">Go to error</button>
+    <!---->
     <button type="submit" class="mod-cta" disabled="">Apply</button>
     <button type="button">Cancel</button>
   </section>

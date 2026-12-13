@@ -1,10 +1,12 @@
+import { DateFallback } from '../DateTime/DateFallback';
+import { i18n } from '../i18n/i18n';
 import { GlobalFilter } from '../Config/GlobalFilter';
 import { getSettings } from '../Config/Settings';
 import { parseTypedDateForSaving } from '../DateTime/DateTools';
 import type { DateInputOrder } from '../DateTime/DateInputOrder';
 import { TaskRegularExpressions } from '../Task/TaskRegularExpressions';
 import { PriorityTools } from '../lib/PriorityTools';
-import { replaceTaskWithTasks } from '../Obsidian/File';
+import type { TaskLineChange } from '../Obsidian/TaskLineChanges';
 import type { Status } from '../Statuses/Status';
 import type { OnCompletion } from '../Task/OnCompletion';
 import { Occurrence } from '../Task/Occurrence';
@@ -25,6 +27,7 @@ export class EditableTask {
     private readonly addGlobalFilterOnSave: boolean;
     private readonly allowDependencyEdits: boolean;
     private readonly originalBlocking: Task[];
+    private readonly unindexedBlockedByIds: string[];
     public readonly dateReference: Date;
     public readonly dateInputOrder: DateInputOrder;
 
@@ -48,6 +51,7 @@ export class EditableTask {
         addGlobalFilterOnSave: boolean;
         allowDependencyEdits: boolean;
         originalBlocking: Task[];
+        unindexedBlockedByIds: string[];
         dateReference: Date;
         dateInputOrder: DateInputOrder;
 
@@ -70,6 +74,7 @@ export class EditableTask {
         this.addGlobalFilterOnSave = editableTask.addGlobalFilterOnSave;
         this.allowDependencyEdits = editableTask.allowDependencyEdits;
         this.originalBlocking = editableTask.originalBlocking;
+        this.unindexedBlockedByIds = editableTask.unindexedBlockedByIds;
         this.dateReference = editableTask.dateReference;
         this.dateInputOrder = editableTask.dateInputOrder;
 
@@ -117,13 +122,15 @@ export class EditableTask {
         }
 
         const blockedBy: Task[] = [];
+        const unindexedBlockedByIds: string[] = [];
 
         for (const taskId of task.dependsOn) {
             const depTask = allTasks.find((cacheTask) => cacheTask.id === taskId);
-
-            if (!depTask) continue;
-
-            blockedBy.push(depTask);
+            if (depTask) {
+                blockedBy.push(depTask);
+            } else {
+                unindexedBlockedByIds.push(taskId);
+            }
         }
 
         const originalBlocking = allTasks.filter((cacheTask) => cacheTask.dependsOn.includes(task.id));
@@ -139,6 +146,7 @@ export class EditableTask {
             addGlobalFilterOnSave,
             allowDependencyEdits,
             originalBlocking,
+            unindexedBlockedByIds,
             dateReference,
             dateInputOrder,
 
@@ -160,15 +168,7 @@ export class EditableTask {
         });
     }
 
-    /**
-     * Generates a {@link Task} object from the current {@link EditableTask}. Use this to output the new tasks after the edits.
-     *
-     * There are cases where the output of the edits is more than one task, for example, completing a {@link Task} with {@link Recurrence}.
-     *
-     * @param task
-     * @param allTasks
-     */
-    public async applyEdits(task: Task, allTasks: Task[]): Promise<Task[]> {
+    private buildDraft(task: Task): Task {
         // NEW_TASK_FIELD_EDIT_REQUIRED
         let description = this.description.trim();
         if (this.addGlobalFilterOnSave) {
@@ -221,13 +221,91 @@ export class EditableTask {
             });
         }
 
-        const parsedOnCompletion: OnCompletion = this.onCompletion;
+        return new Task({
+            ...task,
+            description,
+            status: this.status,
+            priority: PriorityTools.priorityValue(this.priority),
+            onCompletion: this.onCompletion,
+            recurrence,
+            startDate,
+            scheduledDate,
+            dueDate,
+            doneDate,
+            createdDate,
+            cancelledDate,
+        });
+    }
 
-        const blockedByWithIds = [];
+    /** Serialize the form without changing this task or any linked task. */
+    public toDraftMarkdown(task: Task): string {
+        const draft = this.buildDraft(task);
+        const dependsOn = this.allowDependencyEdits
+            ? [...new Set([...this.blockedBy.map(({ id }) => id).filter(Boolean), ...this.unindexedBlockedByIds])]
+            : task.dependsOn;
+        const [serializable] = DateFallback.removeInferredStatusIfNeeded(task, [new Task({ ...draft, dependsOn })]);
+        const details: string[] = [];
+        const describeTask = (linked: Task) => `${linked.description} (${linked.path})`;
+        const blockedByWithoutId = this.allowDependencyEdits ? this.blockedBy.filter(({ id }) => id === '') : [];
+        if (blockedByWithoutId.length > 0) {
+            details.push(`- ${i18n.t('taskEditor.draftBlockedBy')} ${blockedByWithoutId.map(describeTask).join('; ')}`);
+        }
+        if (this.allowDependencyEdits && this.blocking.length > 0) {
+            details.push(`- ${i18n.t('taskEditor.draftBlocking')} ${this.blocking.map(describeTask).join('; ')}`);
+        }
+        if (this.allowDependencyEdits) {
+            const removed = this.originalBlocking.filter((linked) => !this.blocking.includes(linked));
+            if (removed.length > 0) {
+                details.push(`- ${i18n.t('taskEditor.draftRemovedBlocking')} ${removed.map(describeTask).join('; ')}`);
+            }
+        }
+        const unparsedFields = [
+            [i18n.t('taskFields.start'), this.startDate, draft.startDate],
+            [i18n.t('taskFields.scheduled'), this.scheduledDate, draft.scheduledDate],
+            [i18n.t('taskFields.due'), this.dueDate, draft.dueDate],
+            [i18n.t('taskEditor.draftFields.created'), this.createdDate, draft.createdDate],
+            [i18n.t('taskEditor.draftFields.done'), this.doneDate, draft.doneDate],
+            [i18n.t('taskEditor.draftFields.cancelled'), this.cancelledDate, draft.cancelledDate],
+            [i18n.t('taskEditor.draftFields.recurrence'), this.recurrenceRule, draft.recurrence],
+        ] as const;
+        for (const [label, raw, parsed] of unparsedFields) {
+            if (raw.trim() && !parsed) details.push(`- ${label}: ${raw}`);
+        }
+        return [serializable.toFileLineString(), ...details].join('\n');
+    }
+
+    /**
+     * Generates a {@link Task} object from the current {@link EditableTask}. Use this to output the new tasks after the edits.
+     *
+     * There are cases where the output of the edits is more than one task, for example, completing a {@link Task} with {@link Recurrence}.
+     *
+     * @param task
+     * @param allTasks
+     */
+    public async applyEdits(task: Task, allTasks: Task[], links: TaskLineChange[] = []): Promise<Task[]> {
+        const draft = this.buildDraft(task);
+
+        // Stage every linked edit before touching any note. The modal commits these
+        // changes together, and retains a checked undo until the primary write succeeds.
+        const blockedByWithIds: Task[] = [];
+        const needsId =
+            this.allowDependencyEdits &&
+            (this.blockedBy.some((linked) => !linked.id) || (!task.id && this.blocking.length > 0));
+        const ids = new Set(needsId ? allTasks.map((item) => item.id).filter(Boolean) : []);
+        for (const id of task.dependsOn) ids.add(id);
+        if (task.id) ids.add(task.id);
+        const stage = (original: Task, updated: Task) => {
+            const [serializable] = DateFallback.removeInferredStatusIfNeeded(original, [updated]);
+            links.push({ task: original, line: serializable.toFileLineString() });
+        };
 
         if (this.allowDependencyEdits) {
             for (const depTask of this.blockedBy) {
-                const newDep = await serialiseTaskId(depTask, allTasks);
+                const newDep = depTask.id ? depTask : ensureTaskHasId(depTask, [...ids]);
+                if (!depTask.id) {
+                    ids.add(newDep.id);
+                    stage(depTask, newDep);
+                }
                 blockedByWithIds.push(newDep);
             }
         }
@@ -236,12 +314,9 @@ export class EditableTask {
         let removedBlocking: Task[] = [];
         let addedBlocking: Task[] = [];
 
-        if (
-            this.allowDependencyEdits &&
-            (this.blocking.toString() !== this.originalBlocking.toString() || this.blocking.length !== 0)
-        ) {
-            if (task.id === '') {
-                id = generateUniqueId(allTasks.filter((task) => task.id !== '').map((task) => task.id));
+        if (this.allowDependencyEdits) {
+            if (!task.id && this.blocking.length > 0) {
+                id = generateUniqueId([...ids]);
             }
 
             removedBlocking = this.originalBlocking.filter((task) => !this.blocking.includes(task));
@@ -249,40 +324,33 @@ export class EditableTask {
             addedBlocking = this.blocking.filter((task) => !this.originalBlocking.includes(task));
         }
 
-        // First create an updated task, with all edits except Status:
+        const dependencies = new Set([...blockedByWithIds.map((linked) => linked.id), ...this.unindexedBlockedByIds]);
+        // Keep both the order and IDs of prerequisites missing from the index.
+        const retained = task.dependsOn.filter((id) => dependencies.has(id));
+        const additions = Array.from(dependencies).filter((id) => !task.dependsOn.includes(id));
+        // Keep the original status until the recurring task transition is applied.
         const updatedTask = new Task({
-            // NEW_TASK_FIELD_EDIT_REQUIRED
-            ...task,
-            description,
+            ...draft,
             status: task.status,
-            priority: PriorityTools.priorityValue(this.priority),
-            onCompletion: parsedOnCompletion,
-            recurrence,
-            startDate,
-            scheduledDate,
-            dueDate,
-            doneDate,
-            createdDate,
-            cancelledDate,
-            dependsOn: this.allowDependencyEdits ? blockedByWithIds.map((task) => task.id) : task.dependsOn,
+            dependsOn: this.allowDependencyEdits ? [...retained, ...additions] : task.dependsOn,
             id,
         });
 
         if (this.allowDependencyEdits) {
             for (const blocking of removedBlocking) {
                 const newParent = removeDependency(blocking, updatedTask);
-                await replaceTaskWithTasks({ originalTask: blocking, newTasks: newParent });
+                stage(blocking, newParent);
             }
 
             for (const blocking of addedBlocking) {
                 const newParent = addDependencyToParent(blocking, updatedTask);
-                await replaceTaskWithTasks({ originalTask: blocking, newTasks: newParent });
+                stage(blocking, newParent);
             }
         }
 
         // Then apply the new status to the updated task, in case a new recurrence
         // needs to be created.
-        const today = this.inferTodaysDate(this.status.type, doneDate, cancelledDate);
+        const today = this.inferTodaysDate(this.status.type, draft.doneDate, draft.cancelledDate);
         return updatedTask.handleNewStatusWithRecurrenceInUsersOrder(this.status, today);
     }
 
@@ -342,19 +410,4 @@ export class EditableTask {
 
         return { parsedRecurrence: '', isRecurrenceValid: false, status: 'dateRequired' };
     }
-}
-
-async function serialiseTaskId(task: Task, allTasks: Task[]) {
-    if (task.id !== '') return task;
-
-    const tasksWithId = allTasks.filter((task) => task.id !== '');
-
-    const updatedTask = ensureTaskHasId(
-        task,
-        tasksWithId.map((task) => task.id),
-    );
-
-    await replaceTaskWithTasks({ originalTask: task, newTasks: updatedTask });
-
-    return updatedTask;
 }

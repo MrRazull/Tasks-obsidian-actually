@@ -41,11 +41,12 @@ export class DescriptionField extends TextField {
      * Only searches at the start of the description. Markdown later in the tak is unchanged.
      */
     public comparator(): Comparator {
-        return (a: Task, b: Task) => {
-            const descriptionA = DescriptionField.cleanDescription(a.description);
-            const descriptionB = DescriptionField.cleanDescription(b.description);
-            return descriptionA.localeCompare(descriptionB, undefined, { numeric: true });
-        };
+        const collator = new Intl.Collator(undefined, { numeric: true });
+        return (a: Task, b: Task) =>
+            collator.compare(
+                DescriptionField.cleanDescription(a.description),
+                DescriptionField.cleanDescription(b.description),
+            );
     }
 
     /**

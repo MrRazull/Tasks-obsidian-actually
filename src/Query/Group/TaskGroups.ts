@@ -25,15 +25,27 @@ export class TaskGroups {
      *                              1 per 'group by' line in the task query block
      * @param {Task[]} tasks - all the tasks matching the query, already sorted
      * @param searchInfo
+     * @param visibleGroups Already limited groups for the local description filter.
      */
-    constructor(groups: Grouper[], tasks: Task[], searchInfo: SearchInfo) {
+    constructor(groups: Grouper[], tasks: Task[], searchInfo: SearchInfo, visibleGroups?: TaskGroup[]) {
         // Grouping doesn't change the number of tasks, and all the tasks
         // will be shown in at least one group.
         this._totalTaskCount = tasks.length;
         this._groupers = groups;
 
-        const taskGroupingTree = new TaskGroupingTree(groups, tasks, searchInfo);
-        const groupingTreeStorage = taskGroupingTree.generateTaskTreeStorage();
+        let groupingTreeStorage: TaskGroupingTreeStorage;
+        if (visibleGroups && groups.length > 0 && tasks.length > 0) {
+            // A multi-tag task can survive a group limit under only one tag. Re-running
+            // the groupers here would incorrectly restore rows under its other tags.
+            const included = new Set(tasks);
+            groupingTreeStorage = new Map<string[], Task[]>();
+            for (const group of visibleGroups) {
+                const remaining = group.tasks.filter((task) => included.has(task));
+                if (remaining.length) groupingTreeStorage.set(group.groups, remaining);
+            }
+        } else {
+            groupingTreeStorage = new TaskGroupingTree(groups, tasks, searchInfo).generateTaskTreeStorage();
+        }
 
         this.addTaskGroups(groupingTreeStorage);
 
@@ -163,13 +175,10 @@ export class TaskGroups {
      * of task count after the object has been initially constructed.
      */
     public recalculateTotalTaskCount() {
-        let concatenatedTasks: Task[] = [];
-
-        this._groups.forEach((group) => {
-            concatenatedTasks = [...concatenatedTasks, ...group.tasks];
-        });
-
-        const uniqueTasks = [...new Set(concatenatedTasks)];
-        this._totalTaskCount = uniqueTasks.length;
+        const uniqueTasks = new Set<Task>();
+        for (const group of this._groups) {
+            for (const task of group.tasks) uniqueTasks.add(task);
+        }
+        this._totalTaskCount = uniqueTasks.size;
     }
 }

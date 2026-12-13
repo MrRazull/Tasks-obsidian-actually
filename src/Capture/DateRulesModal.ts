@@ -41,6 +41,7 @@ export class DateRulesModal extends Modal {
             .setName(i18n.t('taskDateRules.diaryDateMode.name'))
             .setDesc(i18n.t('taskDateRules.diaryDateMode.description'))
             .addDropdown((dropdown) => {
+                dropdown.selectEl.setAttribute('aria-label', i18n.t('taskDateRules.diaryDateMode.name'));
                 dropdown
                     .addOption('infer', i18n.t('taskDateRules.diaryDateMode.options.infer'))
                     .addOption('write', i18n.t('taskDateRules.diaryDateMode.options.write'))
@@ -66,18 +67,50 @@ export class DateRulesModal extends Modal {
 
         this.renderPreviewPanel(body);
 
-        new Setting(this.contentEl)
-            .addButton((button) =>
+        const error = this.contentEl.createDiv({ cls: 'tasks-preferences-error', attr: { role: 'alert' } });
+        const actions = new Setting(this.contentEl);
+        actions.settingEl.addClass('tasks-date-rules-actions');
+        actions
+            .addButton((button) => {
                 button
                     .setButtonText(i18n.t('common.save'))
                     .setCta()
-                    .onClick(() => {
-                        updateSettings({ taskDateRules: this.rules, diaryDateMode: this.diaryDateMode });
-                        this.onSaveSettings()
-                            .then(() => this.close())
-                            .catch((error: unknown) => console.error(error));
-                    }),
-            )
+                    .onClick(async () => {
+                        if (button.buttonEl.disabled) return;
+                        error.empty();
+                        const prior = getSettings();
+                        const locked = [
+                            body,
+                            actions.settingEl,
+                            ...Array.from(this.contentEl.querySelectorAll<HTMLElement>('.setting-item select')),
+                        ];
+                        locked.forEach((element) => (element.inert = true));
+                        button.setDisabled(true);
+                        const pending = updateSettings({
+                            taskDateRules: this.rules.map((rule) => ({ ...rule })),
+                            diaryDateMode: this.diaryDateMode,
+                        });
+                        try {
+                            await this.onSaveSettings();
+                            this.close();
+                        } catch {
+                            const current = getSettings();
+                            updateSettings({
+                                ...(current.taskDateRules === pending.taskDateRules && {
+                                    taskDateRules: prior.taskDateRules,
+                                }),
+                                ...(current.diaryDateMode === pending.diaryDateMode && {
+                                    diaryDateMode: prior.diaryDateMode,
+                                }),
+                            });
+                            error.setText(i18n.t('taskEditor.fieldOptions.saveFailed'));
+                            error.scrollIntoView({ block: 'nearest' });
+                        } finally {
+                            button.setDisabled(false);
+                            locked.forEach((element) => (element.inert = false));
+                        }
+                    });
+            })
             .addButton((button) => button.setButtonText(i18n.t('common.cancel')).onClick(() => this.close()));
     }
 
@@ -89,7 +122,8 @@ export class DateRulesModal extends Modal {
         this.rulesEl.empty();
         this.rules.forEach((rule, index) => {
             const section = this.rulesEl.createDiv({ cls: 'tasks-date-rule' });
-            const heading = new Setting(section).setName(i18n.t('taskDateRules.rule', { number: index + 1 }));
+            const label = i18n.t('taskDateRules.rule', { number: index + 1 });
+            const heading = new Setting(section).setName(label);
             heading
                 .addButton((button) =>
                     button
@@ -115,6 +149,14 @@ export class DateRulesModal extends Modal {
                         }),
                 );
 
+            heading.controlEl.querySelectorAll('button').forEach((button, position) => {
+                const actions = [
+                    i18n.t('taskDateRules.moveUp'),
+                    i18n.t('taskDateRules.moveDown'),
+                    i18n.t('taskDateRules.removeRule'),
+                ];
+                button.setAttribute('aria-label', label + ' — ' + actions[position]);
+            });
             section.createEl('h4', { text: i18n.t('taskDateRules.matchHeading') });
             this.addRuleTextInput(
                 section,

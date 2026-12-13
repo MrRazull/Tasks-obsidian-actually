@@ -1,9 +1,11 @@
 import type { App } from 'obsidian';
-import type { Task } from '../../src/Task/Task';
+import moment from 'moment';
+import { Task } from '../../src/Task/Task';
 import { editTaskLineModal } from '../../src/Api/editTaskLineModal';
 import { taskFromLine } from '../../src/Commands/CreateOrEditTaskParser';
 import { TaskModal } from '../__mocks__/TaskModal';
 import type { TaskModalParams } from '../../src/Obsidian/TaskModal';
+import { resetSettings, updateSettings } from '../../src/Config/Settings';
 
 const app = {} as App;
 const noOpOnSaveSettings = async () => {};
@@ -59,6 +61,28 @@ describe('APIv1 - editTaskLineModal', () => {
         editTaskLineModal(app, taskLine, allTasks, noOpOnSaveSettings);
 
         expect(TaskModal.instance.allTasks).toEqual(allTasks);
+    });
+
+    it('displays the file date without persisting an unchanged inferred schedule', async () => {
+        const previous = window.moment;
+        window.moment = moment;
+        updateSettings({ useFilenameAsScheduledDate: true, filenameAsDateFolders: ['Daily'] });
+        try {
+            const line = '- [ ] Keep this';
+            const context = { sourcePath: 'Daily/2026-12-12.md' };
+            const promise = editTaskLineModal(app, line, [], noOpOnSaveSettings, context);
+            const task = TaskModal.instance.task;
+            expect(task.scheduledDateIsInferred).toBe(true);
+            expect(task.scheduledDate?.format('YYYY-MM-DD')).toBe('2026-12-12');
+            TaskModal.instance.onSubmit([task]);
+            expect(await promise).toBe(line);
+            const moved = editTaskLineModal(app, line, [], noOpOnSaveSettings, context);
+            TaskModal.instance.onSubmit([new Task({ ...task, scheduledDate: moment('2026-12-14') })]);
+            expect(await moved).toContain('2026-12-14');
+        } finally {
+            resetSettings();
+            window.moment = previous;
+        }
     });
 
     it('disables dependency edits for a task-line API edit', () => {

@@ -1,5 +1,5 @@
 import { type ListItemCache, MetadataCache, Notice, TFile, Vault, Workspace } from 'obsidian';
-import { GlobalFilter } from '../Config/GlobalFilter';
+import { editableMarkdownLines } from '../Commands/CreateOrEditContext';
 import { type MockListItemCache, type MockTask, saveMockDataForTesting } from '../lib/MockDataCreator';
 import type { ListItem } from '../Task/ListItem';
 import type { Task } from '../Task/Task';
@@ -53,11 +53,14 @@ export const initializeFile = ({
 export const replaceTaskWithTasks = async ({
     originalTask,
     newTasks,
+    strict = false,
 }: {
+    strict?: boolean;
     originalTask: ListItem;
     newTasks: ListItem | ListItem[];
 }): Promise<void> => {
     if (vault === undefined || metadataCache === undefined || workspace === undefined) {
+        if (strict) throw new Error('Tasks: cannot use File before initializing it.');
         errorAndNotice('Tasks: cannot use File before initializing it.');
         return;
     }
@@ -78,6 +81,7 @@ export const replaceTaskWithTasks = async ({
         metadataCache,
         workspace,
         previousTries: 0,
+        strict,
     });
 };
 
@@ -118,7 +122,9 @@ const tryRepetitive = async ({
     metadataCache,
     workspace,
     previousTries,
+    strict,
 }: {
+    strict: boolean;
     originalTask: ListItem;
     newTasks: ListItem[];
     vault: Vault;
@@ -129,44 +135,31 @@ const tryRepetitive = async ({
     const logger = getFileLogger();
     logger.debug(`tryRepetitive after ${previousTries} previous tries`);
     const retry = async () => {
-        if (previousTries > 10) {
-            const message = `Tasks: Could not find the correct task line to update.
-
-The task line not updated is:
-${originalTask.originalMarkdown}
-
-In this markdown file:
-"${originalTask.taskLocation.path}"
-
-Note: further clicks on this checkbox will usually now be ignored until the file is opened (or certain, specific edits are made - it's complicated).
-
-Recommendations:
-
-1. Close all panes that have the above file open, and then re-open the file.
-
-2. Check for exactly identical copies of the task line, in this file, and see if you can make them different.
-`;
+        if (previousTries >= 4) {
+            const message = 'Tasks: Could not identify a unique, unchanged task. Refresh the note and try again.';
+            if (strict) throw new Error(message);
             errorAndNotice(message);
             return;
         }
 
-        const timeout = Math.min(Math.pow(10, previousTries), 100); // 1, 10, 100, 100, 100, ...
-        logger.debug(`timeout = ${timeout}`);
-        window.setTimeout(async () => {
-            await tryRepetitive({
-                originalTask,
-                newTasks,
-                vault,
-                metadataCache,
-                workspace,
-                previousTries: previousTries + 1,
-            });
-        }, timeout);
+        // Do not resolve the caller's promise while a deferred write is still pending.
+        await new Promise<void>((resolve) => window.setTimeout(resolve, [10, 30, 75, 150][previousTries]));
+        return tryRepetitive({
+            originalTask,
+            newTasks,
+            vault,
+            metadataCache,
+            workspace,
+            strict,
+            previousTries: previousTries + 1,
+        });
     };
 
     try {
-        const [file, listItemsCache] = getFileAndListItemsCache(originalTask, vault);
+        const [file] = getFileAndListItemsCache(originalTask, vault);
         await vault.process(file, (fileContent) => {
+            const [latestFile, listItemsCache] = getFileAndListItemsCache(originalTask, vault);
+            if (file !== latestFile || vault.getFileByPath(file.path) !== file) throw new Error('Source replaced');
             const fileLines = splitMarkdownLines(fileContent);
             const taskLineNumber = findTaskLineNumber(
                 originalTask,
@@ -189,12 +182,14 @@ Recommendations:
         });
     } catch (e) {
         if (e instanceof WarningWorthRetrying) {
-            if (e.message) warnAndNotice(e.message);
+            if (!strict && previousTries === 0 && e.message) warnAndNotice(e.message);
             await retry();
             return;
         } else if (e instanceof RetryWithoutWarning) {
             await retry();
             return;
+        } else if (strict) {
+            throw e;
         } else if (e instanceof Error) {
             errorAndNotice(e.message);
         }
@@ -304,8 +299,33 @@ export async function getTaskLineAndFile(task: Task, vault: Vault): Promise<[num
     return undefined;
 }
 
-function isValidLineNumber(listItemLineNumber: number, fileLines: string[]) {
-    return listItemLineNumber < fileLines.length;
+/** Locate a source row for embedded query navigation only when its text is unique. */
+export async function getUnambiguousTaskSourceLine(
+    task: Task,
+    vault: Vault,
+    source: TFile,
+): Promise<number | undefined> {
+    const listItems = metadataCache?.getFileCache(source)?.listItems;
+    if (!listItems?.length) return undefined;
+
+    const content = await vault.read(source);
+    const lines = splitMarkdownLines(content).map(({ text }) => text);
+    const matches = exactIndexedTaskLines(task.originalMarkdown.replace(/\r$/, ''), lines, listItems);
+    return matches.length === 1 ? matches[0] : undefined;
+}
+
+function exactIndexedTaskLines(
+    markdown: string,
+    fileLines: string[],
+    listItemsCache: ListItemCache[] | MockListItemCache[],
+): number[] {
+    const candidates = editableMarkdownLines(fileLines, markdown);
+    // A stale index may contain only one of two exact copies. Refuse both, including
+    // a duplicate that landed on the original line. Never promote a fenced example.
+    if (candidates.length !== 1) return candidates;
+    return listItemsCache.some((item) => item.task !== undefined && item.position.start.line === candidates[0])
+        ? candidates
+        : [];
 }
 
 /**
@@ -324,119 +344,14 @@ export function findLineNumberOfTaskToToggle(
     listItemsCache: ListItemCache[] | MockListItemCache[],
     errorLoggingFunction: ErrorLoggingFunction,
 ): number | undefined {
-    let result: number | undefined = tryFindingExactMatchAtOriginalLineNumber(originalTask, fileLines);
-    if (result !== undefined) {
-        return result;
+    const markdown = originalTask.originalMarkdown.replace(/\r$/, '');
+    // A previewed batch can have no cache. Only its unique original position is eligible.
+    const matches = listItemsCache.length
+        ? exactIndexedTaskLines(markdown, fileLines, listItemsCache)
+        : editableMarkdownLines(fileLines, markdown);
+    if (matches.length === 1 && (listItemsCache.length || matches[0] === originalTask.taskLocation.lineNumber)) {
+        return matches[0];
     }
-
-    result = tryFindingIdenticalUniqueMarkdownLineInFile(originalTask, fileLines);
-    if (result !== undefined) {
-        return result;
-    }
-
-    return tryFindingLineNumberFromTaskSectionInfo(originalTask, fileLines, listItemsCache, errorLoggingFunction);
-}
-
-/**
- *  If the line at line number in originalTask matches original markdown,
- *  treat that as the correct answer.
- *
- *  This could go wrong if:
- *     - Some lines have been added since originalTask was rendered in Reading view,
- *       and an identical task line was added, that happened by coincidence to be in the same
- *       line number as the original task.
- *
- * @param originalTask
- * @param fileLines
- */
-function tryFindingExactMatchAtOriginalLineNumber(originalTask: Task | MockTask, fileLines: string[]) {
-    const originalTaskLineNumber = originalTask.taskLocation.lineNumber;
-    if (isValidLineNumber(originalTaskLineNumber, fileLines)) {
-        if (fileLines[originalTaskLineNumber] === originalTask.originalMarkdown) {
-            const logger = getFileLogger();
-            logger.debug(`Found original markdown at original line number ${originalTaskLineNumber}`);
-            return originalTaskLineNumber;
-        }
-    }
+    errorLoggingFunction('Tasks: No unique unchanged task in ' + originalTask.taskLocation.path + '.');
     return undefined;
-}
-
-/**
- * If the line only appears once in the file, use that line number.
- *
- * This could go wrong if:
- *    - the user had commented out the original task line, and the section had not yet been redrawn
- * @param originalTask
- * @param fileLines
- */
-function tryFindingIdenticalUniqueMarkdownLineInFile(originalTask: Task | MockTask, fileLines: string[]) {
-    const matchingLineNumbers = [];
-    for (let i = 0; i < fileLines.length; i++) {
-        if (fileLines[i] === originalTask.originalMarkdown) {
-            matchingLineNumbers.push(i);
-        }
-    }
-    if (matchingLineNumbers.length === 1) {
-        // There is only one instance of the line in the file, so it must be the
-        // line we are looking for.
-        return matchingLineNumbers[0];
-    }
-    return undefined;
-}
-
-/**
- * Fall back on the original algorithm, which uses the section information inside the task's {@link TaskLocation}.
- *
- * @param originalTask
- * @param fileLines
- * @param listItemsCache
- * @param errorLoggingFunction
- */
-function tryFindingLineNumberFromTaskSectionInfo(
-    originalTask: Task | MockTask,
-    fileLines: string[],
-    listItemsCache: ListItemCache[] | MockListItemCache[],
-    errorLoggingFunction: ErrorLoggingFunction,
-) {
-    let taskLineNumber: number | undefined;
-    let sectionIndex = 0;
-    for (const listItemCache of listItemsCache) {
-        const listItemLineNumber = listItemCache.position.start.line;
-        if (!isValidLineNumber(listItemLineNumber, fileLines)) {
-            // One or more lines has been deleted since the cache was populated,
-            // so there is at least one list item in the cache that is beyond
-            // the end of the actual file on disk.
-            return undefined;
-        }
-
-        if (listItemLineNumber < originalTask.taskLocation.sectionStart) {
-            continue;
-        }
-
-        if (listItemCache.task === undefined) {
-            continue;
-        }
-
-        const line = fileLines[listItemLineNumber];
-        if (GlobalFilter.getInstance().includedIn(line)) {
-            if (sectionIndex === originalTask.taskLocation.sectionIndex) {
-                if (line === originalTask.originalMarkdown) {
-                    taskLineNumber = listItemLineNumber;
-                } else {
-                    errorLoggingFunction(
-                        `Tasks: Unable to find task in file ${originalTask.taskLocation.path}.
-Expected task:
-${originalTask.originalMarkdown}
-Found task:
-${line}`,
-                    );
-                    return;
-                }
-                break;
-            }
-
-            sectionIndex++;
-        }
-    }
-    return taskLineNumber;
 }

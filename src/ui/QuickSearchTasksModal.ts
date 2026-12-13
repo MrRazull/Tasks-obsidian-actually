@@ -3,7 +3,8 @@
  * See also `src/Commands/QuickSearchTasks.ts`.
  */
 
-import { type App, Component, MarkdownRenderer, Notice, SuggestModal, setIcon, setTooltip } from 'obsidian';
+import { type App, Component, MarkdownRenderer, Notice, Scope, SuggestModal, setIcon, setTooltip } from 'obsidian';
+import { standardStatusLabel } from '../Renderer/standardStatusLabel';
 import type { Task } from '../Task/Task';
 import { TASK_FORMATS, getSettings, updateSettings } from '../Config/Settings';
 import { TaskLayoutComponent } from '../Layout/TaskLayoutOptions';
@@ -16,6 +17,7 @@ import { DateFallback } from '../DateTime/DateFallback';
 import { TaskLineChangesPreviewModal } from '../TaskTools/TaskLineChangesPreviewModal';
 import { TaskUpdateModal } from '../TaskTools/TaskUpdateModal';
 import { QuickSearchOptionsModal } from './QuickSearchOptionsModal';
+import { boardActionFor, boardActionLabel, runBoardButton } from './BoardNavigation';
 
 interface TaskSearchSuggestionText {
     description: string;
@@ -30,7 +32,7 @@ export function taskSearchSuggestionText(
     return {
         description: task.descriptionWithoutTags,
         source,
-        heading: task.precedingHeader ?? 'No heading',
+        heading: task.precedingHeader ?? i18n.t('quickSearch.noHeading'),
     };
 }
 
@@ -44,7 +46,12 @@ export function taskSearchMetadataText(task: Task): string[] {
         TaskLayoutComponent.RecurrenceRule,
     ];
     return components
-        .map((component) => serializer.componentToString(task, false, component).trim())
+        .map((component) => {
+            const value = serializer.componentToString(task, false, component).trim();
+            if (component !== TaskLayoutComponent.ScheduledDate || !task.scheduledDateIsInferred) return value;
+            const date = value || task.scheduledDate?.format('YYYY-MM-DD');
+            return date ? `${date} (${i18n.t('quickSearch.inferredDate')})` : '';
+        })
         .filter((text) => text !== '');
 }
 
@@ -52,7 +59,7 @@ export async function openTaskAtSourceLocation(task: Task, app: App): Promise<vo
     const result = await getTaskLineAndFile(task, app.vault);
     if (result === undefined) {
         // The source file or task can change after the task cache was last refreshed.
-        const message = 'Tasks: Could not open the selected task.\nIt may have changed. Try searching again.';
+        const message = i18n.t('quickSearch.changedSource');
         console.warn(message);
         new Notice(message);
         return;
@@ -63,7 +70,7 @@ export async function openTaskAtSourceLocation(task: Task, app: App): Promise<vo
         await app.workspace.getLeaf(false).openFile(file, { eState: { line } });
     } catch (error) {
         console.error('Tasks: Could not open task source.', error);
-        new Notice('Tasks: Could not open task source.');
+        new Notice(i18n.t('query.toolbar.openSourceFailed'));
     }
 }
 
@@ -76,6 +83,28 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
     private pendingSettingsSave = Promise.resolve();
     private statusEl: HTMLDivElement | undefined;
     private pendingStatus = '';
+    private countEl?: HTMLSpanElement;
+    private matchCount?: number;
+
+    private readonly focusResultActions = (event: KeyboardEvent) => {
+        if (
+            event.key !== 'Tab' ||
+            event.shiftKey ||
+            event.isComposing ||
+            event.ctrlKey ||
+            event.altKey ||
+            event.metaKey
+        )
+            return;
+        const row =
+            this.modalEl.querySelector('.tasks-quick-search-result.is-selected') ??
+            this.modalEl.querySelector('.tasks-quick-search-result');
+        const action = row?.querySelector<HTMLButtonElement>('.tasks-quick-search-result-actions button:enabled');
+        if (!action) return;
+        event.preventDefault();
+        event.stopPropagation();
+        action.focus();
+    };
 
     constructor(
         app: App,
@@ -83,6 +112,35 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
         private readonly onSaveSettings: () => Promise<void>,
     ) {
         super(app);
+        // SuggestModal's keymap runs before keydown on result buttons. Give those
+        // buttons first refusal so Escape and Enter cannot act on the whole row.
+        this.scope = new Scope(this.scope);
+        const activeAction = () => {
+            const active = this.modalEl.ownerDocument.activeElement;
+            return active && this.modalEl.contains(active)
+                ? active.closest<HTMLButtonElement>(
+                      '.tasks-quick-search-result-actions button, .tasks-quick-search-options-button',
+                  )
+                : null;
+        };
+        this.scope.register([], 'Escape', (event) => {
+            if (event.isComposing) return;
+            if (activeAction()) this.inputEl.focus();
+            else this.close();
+            return false;
+        });
+        // A registered key shadows the parent binding even if it returns undefined.
+        // Leave Enter to SuggestModal as soon as focus leaves an action.
+        this.modalEl.addEventListener('focusin', () => {
+            const button = activeAction();
+            if (!button) return;
+            const enter = this.scope.register([], 'Enter', (event) => {
+                if (event.isComposing) return;
+                button.click();
+                return false;
+            });
+            button.addEventListener('blur', () => this.scope.unregister(enter), { once: true });
+        });
         this.updateSearchPrompt(getSettings().quickSearch.includeCompleted);
         this.emptyStateText = i18n.t('quickSearch.initialGuidance');
     }
@@ -91,19 +149,19 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
         void super.onOpen();
         this.modalEl.addClass('tasks-quick-search-modal-container');
 
-        const inputContainer = this.inputEl.parentElement ?? this.modalEl;
-        const optionsButton = inputContainer.createEl('button', {
-            cls: [
-                'modal-close-button',
-                'mod-raised',
-                'clickable-icon',
-                'modal-option-button',
-                'tasks-quick-search-options-button',
-            ],
-        });
+        this.inputEl.addEventListener('keydown', this.focusResultActions);
+        const footer = this.modalEl.createDiv({ cls: 'tasks-quick-search-footer' });
+        const hints = footer.createDiv({ cls: 'tasks-quick-search-hints' });
+        this.countEl = hints.createSpan({ cls: 'tasks-quick-search-count' });
+        this.countEl.setAttribute('role', 'status');
+        this.updateCount();
+        hints.createSpan({ cls: 'tasks-quick-search-hint', text: i18n.t('quickSearch.openHint') });
+        hints.createSpan({ cls: 'tasks-quick-search-actions-hint', text: i18n.t('quickSearch.actionsHint') });
+        const optionsButton = footer.createEl('button', { cls: 'tasks-quick-search-options-button' });
         optionsButton.type = 'button';
         optionsButton.setAttribute('aria-label', i18n.t('quickSearch.optionsLabel'));
         setIcon(optionsButton, 'settings');
+        optionsButton.createSpan({ text: i18n.t('quickSearch.optionsShort') });
         setTooltip(optionsButton, i18n.t('quickSearch.optionsLabel'));
         optionsButton.onclick = () => {
             new QuickSearchOptionsModal({
@@ -151,6 +209,8 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
                 this.outsideWorkingScope.add(taskResult.task);
             }
         }
+        this.matchCount = query.trim() ? result.results.length : undefined;
+        this.updateCount();
         this.updateSearchStatus(result.globalQueryError ? i18n.t('quickSearch.invalidGlobalQuery') : '');
         return result.results.map((taskResult) => taskResult.task);
     }
@@ -160,13 +220,13 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
         const suggestion = taskSearchSuggestionText(task, source);
         el.classList.add('tasks-quick-search-result');
 
-        const checkbox = el.createEl('input', {
-            type: 'checkbox',
-            cls: ['task-list-item-checkbox', 'tasks-quick-search-result-checkbox'],
+        const statusLabel = standardStatusLabel(task.status);
+        const status = el.createSpan({
+            cls: 'tasks-quick-search-result-status',
+            text: statusLabel,
         });
-        checkbox.checked = task.isDone;
-        checkbox.tabIndex = -1;
-        checkbox.setAttribute('aria-label', `Task status: ${task.status.name}`);
+        status.classList.toggle('is-done', task.isDone);
+        status.title = statusLabel;
 
         const description = el.createDiv({ cls: 'tasks-quick-search-result-description' });
         const renderComponent = new Component();
@@ -186,7 +246,7 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
 
         el.createDiv({
             cls: 'tasks-quick-search-result-location',
-            text: `${suggestion.source} · ${suggestion.heading}`,
+            text: task.precedingHeader ? suggestion.source + ' · ' + suggestion.heading : suggestion.source,
         });
 
         el.createDiv({
@@ -195,12 +255,48 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
         });
 
         const actionButtons = el.createDiv({ cls: 'tasks-quick-search-result-actions' });
+        actionButtons.addEventListener('keydown', (event) => {
+            if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+            const actions = Array.from(actionButtons.querySelectorAll<HTMLButtonElement>('button:enabled'));
+            const index = actions.findIndex((button) => button === event.target);
+            if (index < 0) return;
+            if (event.key === 'Escape' || (event.key === 'Tab' && event.shiftKey && index === 0)) {
+                event.preventDefault();
+                event.stopPropagation();
+                this.inputEl.focus();
+            } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                event.preventDefault();
+                event.stopPropagation();
+                const offset = event.key === 'ArrowLeft' ? -1 : 1;
+                actions[(index + offset + actions.length) % actions.length].focus();
+            } else if (event.key === 'Enter' || event.key === ' ') {
+                event.stopPropagation();
+            }
+        });
+        const action = boardActionFor(this.app, task);
+        if (action) {
+            const board = actionButtons.createEl('button', {
+                cls: action === 'open' ? 'tasks-quick-search-result-board' : 'tasks-quick-search-result-link-board',
+            });
+            board.type = 'button';
+            const label = boardActionLabel(action);
+            board.setAttribute('aria-label', label);
+            setTooltip(board, label);
+            setIcon(board, action === 'open' ? 'columns-3' : 'link-2');
+            board.createSpan({ text: action === 'open' ? i18n.t('query.toolbar.boardShort') : label });
+            board.addEventListener('click', async (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                await runBoardButton(board, this.app, task, action, () => this.close());
+            });
+        }
         const editButton = actionButtons.createEl('button', {
-            cls: ['tasks-quick-search-result-edit', 'clickable-icon'],
+            cls: 'tasks-quick-search-result-edit',
         });
         editButton.type = 'button';
         editButton.setAttribute('aria-label', i18n.t('quickSearch.editTask'));
         setIcon(editButton, 'pencil');
+        editButton.createSpan({ text: i18n.t('query.toolbar.editShort') });
         editButton.addEventListener('click', (event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -208,11 +304,12 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
         });
 
         const updateButton = actionButtons.createEl('button', {
-            cls: ['tasks-quick-search-result-update', 'clickable-icon'],
+            cls: 'tasks-quick-search-result-update',
         });
         updateButton.type = 'button';
         updateButton.setAttribute('aria-label', i18n.t('quickSearch.appendUpdate'));
         setIcon(updateButton, 'message-square-plus');
+        updateButton.createSpan({ text: i18n.t('query.toolbar.updateShort') });
         updateButton.addEventListener('click', (event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -225,6 +322,11 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
     }
 
     public onClose(): void {
+        this.inputEl?.removeEventListener('keydown', this.focusResultActions);
+        this.countEl?.closest('.tasks-quick-search-footer')?.remove();
+        this.countEl = undefined;
+        this.statusEl?.remove();
+        this.statusEl = undefined;
         this.unloadRenderComponents();
         super.onClose();
     }
@@ -240,21 +342,28 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
         }
 
         this.sourceTasks = tasks;
-        const notePathsByName = new Map<string, Set<string>>();
-        for (const task of tasks) {
-            const fileName = task.path.split('/').pop() ?? task.path;
-            const normalizedFileName = fileName.toLowerCase();
-            const paths = notePathsByName.get(normalizedFileName) ?? new Set<string>();
-            paths.add(task.path);
-            notePathsByName.set(normalizedFileName, paths);
-        }
-
+        const firstPathByName = new Map<string, string>();
         this.taskSourceLabels.clear();
-        for (const task of tasks) {
-            const fileName = task.path.split('/').pop() ?? task.path;
-            const hasSameNamedNote = (notePathsByName.get(fileName.toLowerCase())?.size ?? 0) > 1;
-            this.taskSourceLabels.set(task.path, hasSameNamedNote ? task.path : fileName);
+        for (const { path } of tasks) {
+            if (this.taskSourceLabels.has(path)) continue;
+            const fileName = path.slice(path.lastIndexOf('/') + 1);
+            const key = fileName.toLowerCase();
+            const first = firstPathByName.get(key);
+            if (first === undefined) {
+                firstPathByName.set(key, path);
+                this.taskSourceLabels.set(path, fileName);
+            } else {
+                // Both the first and all subsequent namesakes need full paths.
+                this.taskSourceLabels.set(first, first);
+                this.taskSourceLabels.set(path, path);
+            }
         }
+    }
+
+    private updateCount() {
+        if (!this.countEl) return;
+        this.countEl.textContent =
+            this.matchCount === undefined ? '' : i18n.t('quickSearch.matchCount', { total: this.matchCount });
     }
 
     private updateSearchStatus(message: string): void {
@@ -277,13 +386,14 @@ export class QuickSearchTasksModal extends SuggestModal<Task> {
             task,
             allTasks: this.getTasks(),
             onSaveSettings: this.onSaveSettings,
-            onSubmit: (updatedTasks) => {
+            previewDependencies: true,
+            onSubmit: (updatedTasks, links = []) => {
                 const tasksToSerialize = DateFallback.removeInferredStatusIfNeeded(task, updatedTasks);
                 const [first, ...following] = tasksToSerialize.map((updatedTask) => updatedTask.toFileLineString());
                 new TaskLineChangesPreviewModal({
                     app: this.app,
                     title: i18n.t('quickSearch.editTask'),
-                    changes: [{ task, line: first, followingLines: following }],
+                    changes: [{ task, line: first, followingLines: following }, ...links],
                 }).open();
             },
         }).open();

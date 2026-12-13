@@ -50,6 +50,16 @@
         font-size: var(--font-ui-smaller);
     }
 
+    .tasks-planning-navigation {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--size-4-2);
+    }
+
+    .tasks-planning-muted {
+        overflow-wrap: anywhere;
+    }
+
     .tasks-planning-button {
         display: inline-flex;
         align-items: center;

@@ -1,6 +1,7 @@
-import { type App, type Component, type TFile, setIcon } from 'obsidian';
+import { type App, type Component, Menu, type TFile, setIcon } from 'obsidian';
 import { getSettings } from '../Config/Settings';
-import { getDateFieldToPostpone, postponeButtonTitle, shouldShowPostponeButton } from '../DateTime/Postponer';
+import { getDateFieldToPostpone, shouldShowPostponeButton } from '../DateTime/Postponer';
+import { TasksDate } from '../DateTime/TasksDate';
 import type { IQuery } from '../IQuery';
 import { QueryLayout } from '../Layout/QueryLayout';
 import { TaskLayout } from '../Layout/TaskLayout';
@@ -9,6 +10,7 @@ import type { QueryResult } from '../Query/QueryResult';
 import type { TasksFile } from '../Scripting/TasksFile';
 import type { ListItem } from '../Task/ListItem';
 import type { Task } from '../Task/Task';
+import { boardActionFor, boardActionLabel, runBoardAction } from '../ui/BoardNavigation';
 import { PostponeMenu } from '../ui/Menus/PostponeMenu';
 import { showMenu } from '../ui/Menus/TaskEditingMenu';
 import { TaskUpdateModal } from '../TaskTools/TaskUpdateModal';
@@ -29,6 +31,7 @@ export interface HTMLQueryRendererParameters {
     allMarkdownFiles: () => TFile[];
     backlinksClickHandler: BacklinksEventHandler;
     backlinksMousedownHandler: BacklinksEventHandler;
+    openTaskSource?: (task: Task, file: TFile) => Promise<void>;
     editTaskPencilClickHandler: EditButtonClickHandler;
 }
 
@@ -87,8 +90,14 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
         });
     }
 
+    private duplicateNames?: Set<string>;
+    public hasDescriptionFilter = false;
+    public hasDisplayLimit = false;
+    public renderedTaskCount = 0;
+
     protected beginRender(): void {
-        return;
+        this.duplicateNames = undefined;
+        this.renderedTaskCount = 0;
     }
 
     protected renderSearchResultsHeader(queryResult: QueryResult): void {
@@ -153,7 +162,8 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
     }
 
     protected async addTask(task: Task, taskIndex: number): Promise<void> {
-        const isFilenameUnique = this.isFilenameUnique({ task }, this.htmlQueryRendererParameters.allMarkdownFiles());
+        this.renderedTaskCount++;
+        const isFilenameUnique = this.isFilenameUnique(task);
         const listItem = this.lastLIElement;
 
         this.extendTaskBehaviour(listItem, task);
@@ -165,6 +175,19 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
             isTaskInQueryFile: this.filePath === task.path,
             isFilenameUnique,
         });
+
+        const openTaskSource = this.htmlQueryRendererParameters.openTaskSource;
+        if (openTaskSource && task.taskLocation.hasKnownPath) {
+            // Embedded result views use the same source lookup even if backlinks are hidden.
+            const file = this.obsidianApp.vault.getFileByPath(task.path);
+            if (file) {
+                listItem.setAttribute('data-tasks-open-source', '');
+                listItem.setAttribute('data-tasks-source-label', task.path);
+                listItem.addEventListener('tasks:open-source', (event) => {
+                    if (event.target === listItem) void openTaskSource(task, file);
+                });
+            }
+        }
 
         // Remove all footnotes. They don't re-appear in another document.
         const footnotes = listItem.querySelectorAll('[data-footnote-id]');
@@ -195,8 +218,10 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
             this.addUpdateButton(extrasSpan, task);
         }
 
-        if (!this.query.queryLayoutOptions.hidePostponeButton && shouldShowPostponeButton(task)) {
-            this.addPostponeButton(extrasSpan, task, shortMode);
+        const canPostpone = !this.query.queryLayoutOptions.hidePostponeButton && shouldShowPostponeButton(task);
+        const postpone = canPostpone ? this.addPostponeButton(extrasSpan, task, shortMode) : undefined;
+        if (canPostpone || !this.query.queryLayoutOptions.hideEditButton) {
+            this.addCompactActions(extrasSpan, task, postpone);
         }
 
         this.currentULElement().appendChild(listItem);
@@ -207,6 +232,8 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
     private addEditButton(listItem: HTMLElement, task: Task) {
         const editTaskPencil = this.createActionButton(listItem, 'tasks-edit', i18n.t('quickSearch.editTask'));
 
+        setIcon(editTaskPencil, 'pencil');
+        editTaskPencil.createSpan({ text: i18n.t('query.toolbar.editShort') });
         editTaskPencil.addEventListener('click', (event: MouseEvent) => {
             event.preventDefault();
             this.htmlQueryRendererParameters.editTaskPencilClickHandler(
@@ -220,6 +247,7 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
     private addUpdateButton(listItem: HTMLElement, task: Task) {
         const update = this.createActionButton(listItem, 'tasks-add-update', i18n.t('quickSearch.appendUpdate'));
         setIcon(update, 'message-square-plus');
+        update.createSpan({ text: i18n.t('query.toolbar.updateShort') });
         update.addEventListener('click', (event: MouseEvent) => {
             event.preventDefault();
             event.stopPropagation();
@@ -235,9 +263,9 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
         button.setAttribute('role', 'button');
         button.setAttribute('aria-label', label);
         button.addEventListener('keydown', (event: KeyboardEvent) => {
-            if (event.key === ' ') {
+            if (event.key === ' ' && !event.isComposing) {
                 event.preventDefault();
-                button.click();
+                if (!event.repeat) button.click();
             }
         });
         return button;
@@ -324,7 +352,7 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
 
         let linkText: string;
         if (shortMode) {
-            linkText = ' 🔗';
+            linkText = i18n.t('query.toolbar.sourceShort');
             const source = task.taskLocation.precedingHeader
                 ? `${task.path} > ${task.taskLocation.precedingHeader}`
                 : task.path;
@@ -342,7 +370,12 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
             linkText = task.getLinkText({ isFilenameUnique }) ?? '';
         }
 
-        link.text = linkText;
+        if (shortMode) {
+            setIcon(link, 'file-text');
+            link.createSpan({ text: linkText });
+        } else {
+            link.text = linkText;
+        }
 
         // Go to the line the task is defined at
         link.addEventListener('click', async (ev: MouseEvent) => {
@@ -370,7 +403,9 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
             'tasks-postpone',
             i18n.t('quickSearch.postponeTask', { dateField: dateFieldName }),
         );
-        button.title = postponeButtonTitle(task, amount, timeUnit);
+        setIcon(button, 'calendar-plus');
+        button.createSpan({ text: dateFieldName + ' ' + i18n.t('query.toolbar.postponeShort') });
+        button.title = this.postponeLabel(task) + ' · ' + i18n.t('query.toolbar.postponeHint');
         if (shortMode) {
             button.classList.add('tasks-postpone-short-mode');
         }
@@ -385,6 +420,75 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
          */
         button.addEventListener('contextmenu', async (ev: MouseEvent) => {
             showMenu(ev, new PostponeMenu(button, task));
+        });
+        return button;
+    }
+
+    private postponeLabel(task: Task) {
+        const field = getDateFieldToPostpone(task);
+        if (!field) return '';
+        const date = task[field];
+        return i18n.t('query.toolbar.changeDate', {
+            field: i18n.t('taskFields.' + field.replace(/Date$/, '')),
+            from: date?.format('YYYY-MM-DD'),
+            to: new TasksDate(date).postpone('day', 1).format('YYYY-MM-DD'),
+        });
+    }
+
+    private addCompactActions(parent: HTMLElement, task: Task, postpone?: HTMLAnchorElement) {
+        const button = this.createActionButton(parent, 'tasks-more-actions', i18n.t('query.toolbar.moreActions'));
+        if (!this.query.queryLayoutOptions.hideEditButton && boardActionFor(this.obsidianApp, task)) {
+            button.classList.add('tasks-more-with-board');
+        }
+        button.setAttribute('aria-haspopup', 'menu');
+        setIcon(button, 'ellipsis');
+        button.createSpan({ text: i18n.t('query.toolbar.moreActions') });
+        button.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const menu = new Menu();
+            const { left: x, bottom: y } = button.getBoundingClientRect();
+            const restoreFocus = () => {
+                const active = button.ownerDocument.activeElement;
+                if (button.isConnected && !active?.closest('.modal-container')) button.focus({ preventScroll: true });
+            };
+            const field = getDateFieldToPostpone(task);
+            if (postpone && field && !postpone.classList.contains('tasks-no-pointer-events')) {
+                const label = this.postponeLabel(task);
+                menu.addItem((item) =>
+                    item.setTitle(label).onClick(() => {
+                        // A change of date or configured field while the menu is open needs a fresh preview.
+                        if (field === getDateFieldToPostpone(task) && label === this.postponeLabel(task))
+                            postpone.click();
+                    }),
+                );
+                const fieldName = i18n.t('taskFields.' + field.replace(/Date$/, ''));
+                menu.addItem((item) =>
+                    item.setTitle(i18n.t('query.toolbar.moreIntervals', { field: fieldName })).onClick(() => {
+                        const intervals = new PostponeMenu(postpone, task);
+                        intervals.onHide(restoreFocus);
+                        intervals.showAtPosition({ x, y });
+                    }),
+                );
+            }
+            if (!this.query.queryLayoutOptions.hideEditButton) {
+                menu.addItem((item) =>
+                    item.setTitle(i18n.t('quickSearch.appendUpdate')).onClick(() => {
+                        new TaskUpdateModal({ app: this.obsidianApp, task }).open();
+                    }),
+                );
+            }
+            // A linked note may have kept its existing block ID, so no rerender was needed.
+            const boardAction = !this.query.queryLayoutOptions.hideEditButton && boardActionFor(this.obsidianApp, task);
+            if (boardAction) {
+                menu.addItem((item) =>
+                    item.setTitle(boardActionLabel(boardAction)).onClick(() => {
+                        void runBoardAction(this.obsidianApp, task, boardAction);
+                    }),
+                );
+            }
+            menu.onHide(restoreFocus);
+            menu.showAtPosition({ x, y });
         });
     }
 
@@ -425,26 +529,33 @@ export class HtmlQueryResultsRenderer extends QueryResultsRendererBase {
         if (!this.query.queryLayoutOptions.hideTaskCount) {
             const taskCount = this.content.createDiv();
             taskCount.classList.add('task-count');
-            taskCount.textContent = queryResult.totalTasksCountDisplayText();
+            if (this.hasDescriptionFilter && this.hasDisplayLimit) {
+                taskCount.textContent = i18n.t('query.toolbar.beforeLimit', {
+                    total: queryResult.totalTasksCountBeforeLimit,
+                });
+            } else {
+                const shown = queryResult.totalTasksCount;
+                const total = queryResult.totalTasksCountBeforeLimit;
+                taskCount.textContent =
+                    !this.hasDescriptionFilter && shown !== total
+                        ? i18n.t('query.toolbar.totalShown', { shown, total })
+                        : i18n.t('query.toolbar.totalTasks', { total: shown });
+            }
         }
     }
 
-    private isFilenameUnique({ task }: { task: Task }, allMarkdownFiles: TFile[]): boolean | undefined {
-        // Will match the filename without extension (the file's "basename").
-        const filenameMatch = task.path.match(/([^/]*)\..+$/i);
-        if (filenameMatch === null) {
-            return undefined;
-        }
-
-        const filename = filenameMatch[1];
-        const allFilesWithSameName = allMarkdownFiles.filter((file: TFile) => {
-            if (file.basename === filename) {
-                // Found a file with the same name (it might actually be the same file, but we'll take that into account later.)
-                return true;
+    private isFilenameUnique(task: Task): boolean | undefined {
+        const filename = task.filename;
+        if (filename === null) return undefined;
+        if (!this.duplicateNames) {
+            const seen = new Set<string>();
+            this.duplicateNames = new Set<string>();
+            for (const { basename } of this.htmlQueryRendererParameters.allMarkdownFiles()) {
+                if (seen.has(basename)) this.duplicateNames.add(basename);
+                else seen.add(basename);
             }
-        });
-
-        return allFilesWithSameName.length < 2;
+        }
+        return !this.duplicateNames.has(filename);
     }
 
     private getGroupingAttribute() {
