@@ -22,10 +22,27 @@ This is the interface the API exposes:
 
 <!-- snippet: TasksApiV1.ts -->
 ```ts
+export interface LinkedTask {
+    title: string;
+    status: string;
+    path: string;
+    open(): Promise<boolean>;
+}
+
+export interface TaskContext {
+    before: LinkedTask[];
+    after: LinkedTask[];
+    unresolved: string[];
+    inferredSchedule?: string;
+}
+
 /**
  * Tasks API v1 interface
  */
 export interface TasksApiV1 {
+    /** Look up links for one unambiguous source line without editing any tasks. */
+    getTaskContext?(path: string, line: string, blockId?: string): TaskContext | undefined;
+
     /**
      * Opens the Tasks UI and returns the Markdown string for the task entered.
      *
@@ -39,10 +56,11 @@ export interface TasksApiV1 {
      * Does not edit the task line in the file, but returns the edited task line as a Markdown string.
      *
      * @param taskLine The markdown string of the task line to edit
+     * @param context Optional source path for dates inferred from a note name.
      * @returns {Promise<string>} A promise that contains the Markdown string for the edited task or
      * an empty string in the case where the data entry was cancelled.
      */
-    editTaskLineModal(taskLine: string): Promise<string>;
+    editTaskLineModal(taskLine: string, context?: { sourcePath?: string }): Promise<string>;
 
     /**
      * Executes the 'Tasks: Toggle task done' command on the supplied line string

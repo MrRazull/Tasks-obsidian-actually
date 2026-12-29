@@ -7,9 +7,28 @@
 <div>
   <div class="plugin-tasks-toolbar">
     <label test-icon="lucide-filter">
-      <input placeholder="Filter by description..." test-tooltip="Filter results" />
+      <input
+        type="text"
+        placeholder="Filter by description…"
+        aria-label="Filter results"
+        test-tooltip="Filter results" />
     </label>
-    <button test-icon="lucide-copy" test-tooltip="Copy results"></button>
+    <button
+      class="plugin-tasks-toolbar-clear-filter"
+      type="button"
+      test-icon="lucide-x"
+      aria-label="Clear filter"
+      test-tooltip="Clear filter"
+      hidden=""></button>
+    <span class="plugin-tasks-toolbar-filter-status" aria-live="polite" role="status"></span>
+    <button
+      class="plugin-tasks-toolbar-copy-results"
+      type="button"
+      test-icon="lucide-copy"
+      test-tooltip="Copy results"
+      aria-label="Copy results">
+      <span class="tasks-copy-caption">Copy</span>
+    </button>
   </div>
   <ul class="contains-task-list plugin-tasks-query-result">
     <li
@@ -69,16 +88,46 @@
         <span class="tasks-urgency">18.157</span>
         <span class="tasks-backlink">
           (
-          <a rel="noopener" target="_blank" class="internal-link">fileName &gt; My Header</a>
+          <a rel="noopener" target="_blank" href="some/folder/fileName.md" class="internal-link">
+            fileName &gt; My Header
+          </a>
           )
         </span>
-        <a class="tasks-edit" title="Edit task" href="#"></a>
-        <a class="tasks-add-update" title="Add update" href="#" test-icon="plus"></a>
-        <a class="tasks-postpone" title="ℹ️ Due tomorrow, on Thu 6th Jul (right-click for more options)"></a>
+        <a class="tasks-edit" href="#" title="Edit task" role="button" aria-label="Edit task" test-icon="pencil">
+          <span>Edit</span>
+        </a>
+        <a
+          class="tasks-add-update"
+          href="#"
+          title="Add update"
+          role="button"
+          aria-label="Add update"
+          test-icon="message-square-plus">
+          <span>Add update</span>
+        </a>
+        <a
+          class="tasks-postpone"
+          href="#"
+          title="Due · 2023-07-04 → 2023-07-06 · Right-click for other intervals"
+          role="button"
+          aria-label="Postpone Due by one day"
+          test-icon="calendar-plus">
+          <span>Due +1 day</span>
+        </a>
+        <a
+          class="tasks-more-actions"
+          href="#"
+          title="More actions"
+          role="button"
+          aria-label="More actions"
+          aria-haspopup="menu"
+          test-icon="ellipsis">
+          <span>More actions</span>
+        </a>
       </span>
     </li>
   </ul>
-  <div class="task-count">1 task</div>
+  <div class="task-count">Tasks · 1</div>
 </div>
 ```
 <!-- endSnippet -->
