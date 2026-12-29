@@ -14,13 +14,18 @@ interface Sample {
 
 const exampleCount = 3;
 
-function fullSample(query: Query, tasks: Task[]): Sample {
+export function fullSample(query: Query, tasks: Task[], exampleKey?: (task: Task) => string): Sample {
     const result = query.applyQueryToTasks(tasks);
     if (result.searchErrorMessage) throw new Error(result.searchErrorMessage);
     const examples: Task[] = [];
+    const seen = new Set<Task | string>();
     for (const group of result.groups) {
         for (const task of group.tasks) {
-            if (!examples.includes(task)) examples.push(task);
+            // Choose representatives only after grouping, sorting and all limits.
+            const key = exampleKey ? exampleKey(task) : task;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            examples.push(task);
             if (examples.length === exampleCount) break;
         }
         if (examples.length === exampleCount) break;

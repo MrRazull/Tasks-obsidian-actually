@@ -1,6 +1,6 @@
 {
   "name": "obsidian-tasks",
-  "version": "8.6.5",
+  "version": "8.6.6",
   "description": "Task management for the Obsidian knowledge base",
   "main": "main.js",
   "engines": {

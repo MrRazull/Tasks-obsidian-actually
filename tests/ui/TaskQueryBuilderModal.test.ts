@@ -148,6 +148,50 @@ it('shows actual calendar-week dates and restores the edited draft after clearin
     expect(editor.replaceRange.mock.calls[0][0]).toContain('due this week');
 });
 
+it('shows exact dates for the rolling week and restores the edited choice when reopened', () => {
+    vi.setSystemTime(new Date(2026, 11, 30, 12));
+    const { invoke, editor, mock } = fixture('~~~tasks\nnot done\n# Read me\nhide edit button\n~~~', 1);
+    mock.getTasks.mockReturnValue([
+        new TaskBuilder().description('Yesterday').dueDate('2026-12-29').build(),
+        new TaskBuilder().description('Last day').dueDate('2027-01-05').build(),
+        new TaskBuilder().description('Too late').dueDate('2027-01-06').build(),
+    ]);
+    const modal = invoke();
+    choose(modal, 'due', 'due today ... in 6 days');
+    vi.advanceTimersByTime(250);
+    const summary = modal.contentEl.querySelector('[data-query-summary]')!;
+    expect(summary.textContent).toContain('30 декабря 2026');
+    expect(summary.textContent).toContain('5 января 2027');
+    expect(summary.textContent).toContain('включительно');
+    expect(modal.contentEl.querySelector('[data-query-count]')!.textContent).toContain('1 задача в списке');
+    expect(modal.contentEl.textContent).toContain('Last day');
+    expect(modal.contentEl.textContent).not.toContain('Yesterday');
+    apply(modal);
+    const saved = editor.replaceRange.mock.calls[0][0];
+    expect(saved).toBe('not done\n# Read me\nhide edit button\ndue today ... in 6 days\n');
+    editor.getValue.mockReturnValue('~~~tasks\n' + saved + '~~~');
+    const reopened = invoke();
+    expect(field(reopened, 'due').value).toBe('due today ... in 6 days');
+    expect(reopened.contentEl.querySelector('[data-query-rule]')).toBeNull();
+    apply(reopened);
+    expect(editor.replaceRange).toHaveBeenCalledTimes(1);
+});
+
+it('shows the chosen boundary in the summary and does not invent a date when a manual rule locks the field', () => {
+    const { invoke } = fixture('~~~tasks\nnot done\ndue on or before 2027-01-06\n~~~', 1);
+    const modal = invoke();
+    vi.advanceTimersByTime(250);
+    const summary = modal.contentEl.querySelector('[data-query-summary]')!;
+    expect(summary.textContent).toContain('Срок не позднее 6 января 2027');
+    choose(modal, 'due', 'due after');
+    vi.advanceTimersByTime(250);
+    expect(summary.textContent).toContain('Срок позже 6 января 2027');
+    const locked = fixture('~~~tasks\ndue today ... in 6 days\ndue before 2030-01-01\n~~~', 1).invoke();
+    vi.advanceTimersByTime(250);
+    expect(field(locked, 'due').disabled).toBe(true);
+    expect(locked.contentEl.querySelector('[data-query-summary]')!.textContent).toContain('Задано в запросе');
+});
+
 it('preserves custom instructions when changing an existing block, without touching its fences', () => {
     const { invoke, editor } = fixture('Before\n```tasks\nnot done\nhide edit button\n```\nAfter', 2);
     const modal = invoke();
@@ -265,4 +309,89 @@ it('edits the intended result, even if an equal block also appears elsewhere', (
         { line: 4, ch: 0 },
         { line: 5, ch: 0 },
     );
+});
+
+it('distinguishes equal titles by section and one-based source line and changes only the examples on demand', () => {
+    const { invoke, mock, editor } = fixture('~~~tasks\nnot done\nsort by description\n~~~', 1);
+    mock.getTasks.mockReturnValue(
+        ['Alpha', 'Alpha', 'Alpha', 'Beta', 'Gamma'].map((title, i) =>
+            new TaskBuilder()
+                .description(title)
+                .path('Notes/Meetings.md')
+                .lineNumber(3 * i + 1)
+                .precedingHeader('Week ' + (i + 1))
+                .build(),
+        ),
+    );
+    const modal = invoke();
+    vi.advanceTimersByTime(250);
+    const sample = modal.contentEl.querySelector('.tqb-sample')!;
+    const titles = () => Array.from(sample.querySelectorAll('li > span'), (element) => element.textContent);
+    const locations = () => Array.from(sample.querySelectorAll('li > small'), (element) => element.textContent);
+    const toggle = button(modal, '[data-query-examples]');
+    expect(titles()).toEqual(['Alpha', 'Alpha', 'Alpha']);
+    expect(locations()).toEqual([
+        'Notes/Meetings · стр. 2 · Week 1',
+        'Notes/Meetings · стр. 5 · Week 2',
+        'Notes/Meetings · стр. 8 · Week 3',
+    ]);
+    expect(toggle.hidden).toBe(false);
+    const source = modal.contentEl.querySelector('[data-query-preview]')!;
+    const original = source.textContent;
+    toggle.click();
+    expect(titles()).toEqual(['Alpha', 'Beta', 'Gamma']);
+    expect(locations()[1]).toBe('Notes/Meetings · стр. 11 · Week 4');
+    expect(sample.querySelector('.tqb-count-value')!.textContent).toBe('5');
+    expect(source.textContent).toBe(original);
+    expect(editor.replaceRange).not.toHaveBeenCalled();
+    toggle.click();
+    expect(titles()).toEqual(['Alpha', 'Alpha', 'Alpha']);
+    choose(modal, 'status', 'done');
+    expect(toggle.hidden).toBe(true);
+    vi.advanceTimersByTime(250);
+    expect(titles()).toEqual([]);
+    expect(toggle.hidden).toBe(true);
+});
+
+it('round-trips an open list grouped by meeting heading without adding dates or excluding undated items', () => {
+    const { invoke, mock, editor } = fixture();
+    mock.getTasks.mockReturnValue(
+        ['14 декабря', '21 декабря', null].map((heading, i) =>
+            new TaskBuilder()
+                .description('Repeat')
+                .path('Page.md')
+                .lineNumber(i + 1)
+                .precedingHeader(heading)
+                .build(),
+        ),
+    );
+    const modal = invoke();
+    button(modal, '[data-query-file-current]').click();
+    choose(modal, 'group', 'group by heading');
+    vi.advanceTimersByTime(250);
+    expect(modal.contentEl.querySelector('.tqb-count-value')?.textContent).toBe('3');
+    apply(modal);
+    const block: string = editor.replaceRange.mock.calls[0][0];
+    expect(block).toContain('group by heading');
+    expect(block).toContain('not done');
+    expect(block).not.toContain('due ');
+    editor.getValue.mockReturnValue('Title\n' + block);
+    const reopened = invoke();
+    expect(field(reopened, 'group').value).toBe('group by heading');
+    expect(reopened.contentEl.querySelector('[data-query-file-chip]')?.getAttribute('data-query-file-chip')).toBe(
+        'Page.md',
+    );
+});
+
+it('never invents a source line or interprets a heading as HTML', () => {
+    const { invoke, mock } = fixture();
+    mock.getTasks.mockReturnValue([
+        new TaskBuilder().description('Read').path('X.md').precedingHeader('<em>Team</em>').lineNumber(-1).build(),
+    ]);
+    const modal = invoke();
+    vi.advanceTimersByTime(250);
+    const source = modal.contentEl.querySelector('.tqb-sample li small')!;
+    expect(source.textContent).toBe('X · <em>Team</em>');
+    expect(source.querySelector('em')).toBeNull();
+    expect(button(modal, '[data-query-examples]').hidden).toBe(true);
 });

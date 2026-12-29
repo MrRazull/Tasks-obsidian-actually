@@ -25,6 +25,32 @@ afterEach(() => {
 });
 
 describe('visual query preview', () => {
+    it('uses the real result after sorting and limits for distinct titles, including large collections', () => {
+        const tasks = Array.from({ length: 510 }, (_, i) =>
+            new TaskBuilder()
+                .path('Daily/' + i + '.md')
+                .description(i === 0 ? 'Z' : i === 1 ? 'B' : 'A')
+                .build(),
+        );
+        const source = 'sort by description\nlimit 509';
+        const sample = sampleVisualQuery(tasks, source, undefined, 'distinct-titles');
+        expect(sample).toMatchObject({ mode: 'exact', count: 509, total: 510 });
+        if (sample.mode !== 'exact') throw new Error('Expected an exact sample');
+        expect(sample.examples.map((task) => task.description)).toEqual(['A', 'B']);
+        expect(sampleVisualQuery(tasks, 'limit 1', undefined, 'distinct-titles')).toMatchObject({
+            mode: 'exact',
+            count: 1,
+            total: 510,
+        });
+    });
+
+    it('retains the safety check for manually written instructions even when requesting different titles', () => {
+        const spy = vi.spyOn(Query.prototype, 'applyQueryToTasks');
+        const result = sampleVisualQuery([], 'filter by function task => true', undefined, 'distinct-titles');
+        expect(result.mode).toBe('unavailable');
+        expect(spy).not.toHaveBeenCalled();
+    });
+
     it('uses the note defaults and global query and reports their context', () => {
         const file = fileWithProperties({
             TQ_show_tags: true,

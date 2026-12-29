@@ -1,6 +1,8 @@
 import * as chrono from 'chrono-node';
 import { DateRange } from './DateRange';
 
+export const nextSevenDays = 'today ... in 6 days';
+
 export class DateParser {
     public static parseDate(input: string, forwardDate: boolean = false): Moment {
         // Using start of day to correctly match on comparison with other dates (like equality).
@@ -60,6 +62,11 @@ export class DateParser {
     }
 
     private static parseRelativeDateRange(this: void, input: string, _forwardDate: boolean): DateRange {
+        if (input.toLowerCase() === nextSevenDays) {
+            // chrono 2.3.9 adds 144 hours, which can miss a day near midnight across a DST change.
+            const today = window.moment().startOf('day');
+            return new DateRange(today, today.clone().add(6, 'days'));
+        }
         const relativeDateRangeRegexp = /(last|this|next) (week|month|quarter|year)/;
         const relativeDateRangeMatch = input.match(relativeDateRangeRegexp);
         if (relativeDateRangeMatch && relativeDateRangeMatch.length === 3) {

@@ -13,10 +13,10 @@ import {
     fieldError,
     queryMarkdown,
 } from './TaskQueryBuilderModel';
-import { describeVisualConditions, formatQueryWeek } from './TaskQueryVisualDescription';
+import { describeGeneralDue, describeVisualConditions } from './TaskQueryVisualDescription';
 import { TaskQueryVisualEditor } from './TaskQueryVisualEditor';
 import { type VisualNode, readVisualQuery, validateVisualConditions } from './TaskQueryVisualModel';
-import { sampleVisualQuery, visualContext } from './TaskQueryVisualPreview';
+import { exampleTitle, sampleVisualQuery, visualContext } from './TaskQueryVisualPreview';
 
 let nextList = 0;
 const quickLabels: Readonly<Record<string, string>> = {
@@ -40,6 +40,7 @@ export class TaskQueryBuilderModal extends Modal {
     private visualEditor!: TaskQueryVisualEditor;
     private count!: HTMLElement;
     private examples!: HTMLElement;
+    private toggleExamples!: HTMLButtonElement;
     private sampleNote!: HTMLElement;
     private stale!: HTMLElement;
     private context!: HTMLElement;
@@ -206,6 +207,14 @@ export class TaskQueryBuilderModal extends Modal {
         this.sampleNote = this.sample.createDiv({ cls: 'tqb-note' });
         this.sampleNote.dataset.querySampleNote = '';
         this.examples = this.sample.createEl('ul');
+        this.toggleExamples = this.sample.createEl('button', { attr: { type: 'button' } });
+        this.toggleExamples.dataset.queryExamples = '';
+        this.toggleExamples.hidden = true;
+        this.toggleExamples.addEventListener('click', () => {
+            if (this.checkedSource === undefined) return;
+            const showingDistinct = this.toggleExamples.dataset.mode === 'distinct';
+            this.check(this.checkedSource, '', false, showingDistinct ? true : 'distinct-titles');
+        });
         this.calculate = this.sample.createEl('button', { text: 'Рассчитать предпросмотр', attr: { type: 'button' } });
         this.calculate.hidden = true;
         this.calculate.dataset.queryCalculate = '';
@@ -394,6 +403,7 @@ export class TaskQueryBuilderModal extends Modal {
         this.error.textContent = '';
         if (this.error.parentElement !== this.contentEl) this.apply.parentElement!.before(this.error);
         this.sample.setAttribute('aria-busy', 'true');
+        this.toggleExamples.hidden = true;
         this.stale.hidden = !this.count.textContent || this.count.textContent === 'Подбираю задачи…';
         if (!this.count.textContent) {
             this.count.textContent = 'Подбираю задачи…';
@@ -433,11 +443,13 @@ export class TaskQueryBuilderModal extends Modal {
         const status = (this.inputs.get('status') as HTMLSelectElement).selectedOptions[0]?.textContent;
         const due = this.inputs.get('due') as HTMLSelectElement;
         due.options[0].textContent = this.conditions.length ? 'Без общего ограничения' : 'Любой срок';
-        const selectedDue = due.selectedOptions[0]?.textContent;
-        const filters = [place, status, this.values.due || due.disabled ? selectedDue : ''];
-        if (this.values.due === 'due this week') {
-            filters[2] = 'Срок ' + formatQueryWeek('this week');
-        }
+        const selectedDue = due.selectedOptions[0]?.textContent ?? '';
+        const dueSummary = due.disabled
+            ? selectedDue
+            : this.values.due
+              ? describeGeneralDue(this.values.due, selectedDue)
+              : '';
+        const filters = [place, status, dueSummary];
         if (this.values.description || this.values.priority || this.values.path || this.values.tag)
             filters.push('Действуют фильтры из прежнего списка');
         this.summary.textContent = filters.filter(Boolean).join(' · ');
@@ -505,11 +517,12 @@ export class TaskQueryBuilderModal extends Modal {
         }
     }
 
-    private check(source: string, visualProblem = '', submitting = false, full = false) {
+    private check(source: string, visualProblem = '', submitting = false, full: boolean | 'distinct-titles' = false) {
         window.clearTimeout(this.timer);
         this.sample.removeAttribute('aria-busy');
         this.stale.hidden = true;
         this.sampleNote.textContent = '';
+        this.toggleExamples.hidden = true;
         this.calculate.hidden = true;
         this.jump.textContent = 'К предпросмотру';
         this.updateSummary(visualProblem);
@@ -560,10 +573,25 @@ export class TaskQueryBuilderModal extends Modal {
             this.calculate.hidden = result.mode !== 'filter-only';
             if (!count) this.sampleNote.textContent = 'Подходящих задач пока нет. Проверьте область поиска и условия.';
             else if (count > examples.length) this.sampleNote.textContent = 'Показано примеров · ' + examples.length;
+            const distinct = full === 'distinct-titles';
+            const repeats = count > examples.length && new Set(examples.map(exampleTitle)).size < examples.length;
+            if (!partial && (distinct || repeats)) {
+                this.toggleExamples.hidden = false;
+                this.toggleExamples.dataset.mode = distinct ? 'distinct' : 'first';
+                this.toggleExamples.textContent = distinct ? 'Вернуть первые примеры' : 'Показать разные названия';
+                if (distinct) this.sampleNote.textContent = 'По одному примеру на название. Сам список не изменился.';
+            }
             for (const task of examples) {
                 const row = this.examples.createEl('li');
-                row.createSpan({ text: task.descriptionWithoutTags || task.description || 'Без названия' });
-                row.createEl('small', { text: task.path.replace(/\.md$/i, '') });
+                const title = exampleTitle(task);
+                row.createSpan({ text: title, attr: { title } });
+                const line = task.taskLocation.sourceLineNumber;
+                const location = [
+                    task.path.replace(/\.md$/i, ''),
+                    line >= 0 ? 'стр. ' + (line + 1) : '',
+                    task.heading?.trim(),
+                ];
+                row.createEl('small').textContent = location.filter(Boolean).join(' · ');
             }
             this.error.textContent = '';
             this.checkedSource = source;

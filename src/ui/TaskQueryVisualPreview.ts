@@ -3,7 +3,7 @@ import { GlobalQuery } from '../Config/GlobalQuery';
 import type { Explanation } from '../Query/Explain/Explanation';
 import { Query } from '../Query/Query';
 import { QueryFileDefaults } from '../Query/QueryFileDefaults';
-import { sampleQuery } from '../Query/QuerySample';
+import { fullSample, sampleQuery } from '../Query/QuerySample';
 import { getQueryForQueryRenderer } from '../Query/QueryRendererHelper';
 import { continueLines } from '../Query/Scanner';
 import type { OptionalTasksFile } from '../Scripting/TasksFile';
@@ -21,6 +21,10 @@ export interface VisualContext {
 export type VisualQuerySample =
     | { mode: 'exact' | 'filter-only'; count: number; total: number; examples: Task[] }
     | { mode: 'unavailable' | 'deferred'; reason: string };
+
+export function exampleTitle(task: Task): string {
+    return task.descriptionWithoutTags || task.description || 'Без названия';
+}
 
 const complexSampleThreshold = 500;
 const dependencyInstruction =
@@ -122,7 +126,7 @@ export function sampleVisualQuery(
     tasks: Task[],
     source: string,
     file?: OptionalTasksFile,
-    full = false,
+    full: boolean | 'distinct-titles' = false,
 ): VisualQuerySample {
     const context = visualContext(source, file);
     const sources = [context.noteSource, source];
@@ -151,5 +155,7 @@ export function sampleVisualQuery(
         return sampleWithoutLayout(query, tasks);
     }
 
-    return { mode: 'exact', ...sampleQuery(query, tasks) };
+    // Looking beyond the first three can require a full sort. Only do it on request.
+    const sample = full === 'distinct-titles' ? fullSample(query, tasks, exampleTitle) : sampleQuery(query, tasks);
+    return { mode: 'exact', ...sample };
 }

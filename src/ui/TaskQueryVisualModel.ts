@@ -1,5 +1,5 @@
 import { continueLines } from '../Query/Scanner';
-import { type Field, type Fields, emptyFields, readQuery } from './TaskQueryBuilderModel';
+import { type Field, type Fields, emptyFields, readQuery, upcomingDue, upcomingLabel } from './TaskQueryBuilderModel';
 
 export type VisualNode =
     | { kind: 'rule'; field: string; operator: string; value: string; end: string; sourceId?: number }
@@ -87,7 +87,10 @@ export const visualFields: Record<string, VisualField> = {
             { id: 'below', label: 'Ниже', input: 'choice', choices: priorityChoices },
         ],
     },
-    due: { label: 'Срок', operators: dateOperators },
+    due: {
+        label: 'Срок',
+        operators: [...dateOperators, { id: 'next-seven-days', label: upcomingLabel, input: 'none' }],
+    },
     scheduled: { label: 'Запланировано', operators: dateOperators },
     start: { label: 'Начало', operators: dateOperators },
     created: { label: 'Создано', operators: dateOperators },
@@ -327,6 +330,8 @@ function dateLine(field: string, operator: string, value: string): string {
             return `${name} ${operator.replace('-', ' ')}`;
         case 'within-next-days':
             return `${name} on or before in ${value} days`;
+        case 'next-seven-days':
+            return upcomingDue;
         case 'no-date':
             return `no ${field} date`;
         case 'has-date':
@@ -516,6 +521,7 @@ function parseVisualRuleInstruction(instruction: string): VisualNode | undefined
     });
     const lower = line.toLowerCase();
     if (lower === 'done' || lower === 'not done') return rule('status', 'is', lower);
+    if (lower === upcomingDue) return rule('due', 'next-seven-days');
 
     const priority = /^priority\s+(?:(is|not|above|below)\s+)?(lowest|low|none|medium|high|highest)$/i.exec(line);
     if (priority) {

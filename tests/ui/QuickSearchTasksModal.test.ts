@@ -411,6 +411,41 @@ describe('Rendering matching tasks', () => {
         expect(task.toFileLineString()).toBe(original);
     });
 
+    it('keeps search open on a dismissed board chooser, reports real failures and never retries via legacy open', async () => {
+        const task = new TaskBuilder().path('Home/Notes.md').lineNumber(4).description('My task').build();
+        const api = {
+            canOpen: () => true,
+            open: vi.fn(async () => true),
+            openWithResult: vi.fn(async (): Promise<boolean | null> => null),
+        };
+        const app = { plugins: { plugins: { 'obsidian-kanban': { cardNavigation: api } } } };
+        const modal = new QuickSearchTasksModal(app as any, () => [task], vi.fn());
+        modal.close = vi.fn();
+        const row = document.body.createDiv();
+        try {
+            MockedNotice.mockClear();
+            modal.renderSuggestion(task, row);
+            const button = row.querySelector<HTMLButtonElement>('.tasks-quick-search-result-board')!;
+            button.click();
+            button.click();
+            await vi.waitFor(() => expect(button.disabled).toBe(false));
+            expect(api.openWithResult).toHaveBeenCalledExactlyOnceWith(task.path, task.originalMarkdown);
+            expect(modal.close).not.toHaveBeenCalled();
+            expect(MockedNotice).not.toHaveBeenCalled();
+            api.openWithResult.mockResolvedValue(false);
+            button.click();
+            await vi.waitFor(() => expect(button.disabled).toBe(false));
+            expect(MockedNotice).toHaveBeenCalledExactlyOnceWith(i18n.t('quickSearch.sourceUncertain'));
+            expect(modal.close).not.toHaveBeenCalled();
+            api.openWithResult.mockResolvedValue(true);
+            button.click();
+            await vi.waitFor(() => expect(modal.close).toHaveBeenCalledOnce());
+            expect(api.open).not.toHaveBeenCalled();
+        } finally {
+            row.remove();
+        }
+    });
+
     it('links only after explicit activation, keeps the picker on cancel, and offers Open for linked tasks', async () => {
         const task = new TaskBuilder().path('Home/Notes.md').lineNumber(4).description('My task').build();
         const api = {

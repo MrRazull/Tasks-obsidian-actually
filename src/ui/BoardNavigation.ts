@@ -4,6 +4,7 @@ import { i18n } from '../i18n/i18n';
 interface CardNavigation {
     canOpen?(path: string, line: string): boolean;
     open?(path: string, line: string): Promise<boolean>;
+    openWithResult?(path: string, line: string): Promise<boolean | null>;
     canLink?(path: string, line: string): boolean;
     link?(path: string, line: string, lineNumber: number): Promise<boolean>;
 }
@@ -27,7 +28,7 @@ function navigation(app: App): CardNavigation | undefined {
 // Only ask about capabilities while rendering. Linking always requires a user action.
 function availableAction(api: CardNavigation | undefined, task: BoardSource): BoardAction | undefined {
     if (typeof api?.canOpen === 'function' && api.canOpen(task.path, task.originalMarkdown)) {
-        return typeof api.open === 'function' ? 'open' : undefined;
+        return typeof api.openWithResult === 'function' || typeof api.open === 'function' ? 'open' : undefined;
     }
     if (
         typeof api?.canLink === 'function' &&
@@ -67,7 +68,15 @@ export async function runBoardAction(app: App, task: BoardSource, action: BoardA
                 // A cancelled board/lane picker is not an error.
                 return await api.link(task.path, task.originalMarkdown, task.taskLocation.sourceLineNumber);
             }
-            if (action === 'open' && (await api?.open?.(task.path, task.originalMarkdown))) return true;
+            if (action === 'open' && api) {
+                // A dismissed board chooser is neither a failed navigation nor a reason to retry via open().
+                const opened =
+                    typeof api.openWithResult === 'function'
+                        ? await api.openWithResult(task.path, task.originalMarkdown)
+                        : await api.open?.(task.path, task.originalMarkdown);
+                if (opened === null) return false;
+                if (opened) return true;
+            }
         }
     } catch {
         // Kanban may be unloaded while the picker is open.

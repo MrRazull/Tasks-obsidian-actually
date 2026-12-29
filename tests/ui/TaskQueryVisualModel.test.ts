@@ -1,6 +1,7 @@
 import moment from 'moment';
 import { resetSettings } from '../../src/Config/Settings';
 import { Query } from '../../src/Query/Query';
+import { Status } from '../../src/Statuses/Status';
 import { Priority } from '../../src/Task/Priority';
 import { describeVisualConditions } from '../../src/ui/TaskQueryVisualDescription';
 import {
@@ -27,6 +28,72 @@ function matches(source: string, tasks: ReturnType<TaskBuilder['build']>[]) {
 }
 
 describe('visual query model', () => {
+    it('matches exactly today and six more days, advancing the same saved query across New Year', () => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date(2026, 11, 30, 23, 55));
+            const model = readVisualQuery('not done\n# Keep this line\nhide edit button');
+            const source = model.write({ ...model.values, due: 'due today ... in 6 days' }, []);
+            expect(source).toBe('not done\n# Keep this line\nhide edit button\ndue today ... in 6 days');
+            const reopened = readVisualQuery(source);
+            expect(reopened.values.due).toBe('due today ... in 6 days');
+            expect(reopened.conditions).toEqual([]);
+            expect(reopened.write(reopened.values, reopened.conditions)).toBe(source);
+            const tasks = [
+                new TaskBuilder().description('Overdue').dueDate('2026-12-29').build(),
+                new TaskBuilder().description('First').dueDate('2026-12-30').build(),
+                new TaskBuilder().description('Last').dueDate('2027-01-05').build(),
+                new TaskBuilder().description('Later').dueDate('2027-01-06').build(),
+                new TaskBuilder().description('No due date').build(),
+                new TaskBuilder().description('Closed').dueDate('2027-01-01').status(Status.DONE).build(),
+                new TaskBuilder().description('Cancelled').dueDate('2027-01-01').status(Status.CANCELLED).build(),
+            ];
+            expect(matches(source, tasks).sort()).toEqual(['First', 'Last']);
+            vi.setSystemTime(new Date(2026, 11, 31, 0, 5));
+            expect(matches(source, tasks).sort()).toEqual(['Last', 'Later']);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('round-trips an OR group with undated tasks and a rolling week, keeping the global due field empty', () => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date(2028, 1, 25, 12));
+            const model = readVisualQuery('not done');
+            const group: VisualNode = {
+                kind: 'group',
+                mode: 'any',
+                children: [
+                    { ...createVisualRule('due'), operator: 'next-seven-days' },
+                    { ...createVisualRule('due'), operator: 'no-date' },
+                ],
+            };
+            const source = model.write(model.values, [group]);
+            expect(source).toBe('not done\n((due today ... in 6 days) OR (no due date))');
+            const reopened = readVisualQuery(source);
+            expect(reopened.values.due).toBe('');
+            expect(reopened.conditions).toMatchObject([group]);
+            expect(reopened.write(reopened.values, reopened.conditions)).toBe(source);
+            const summary = describeVisualConditions(reopened.conditions).include;
+            expect(summary).toContain('25 февраля 2028');
+            expect(summary).toContain('2 марта 2028');
+            expect(summary).toContain('или');
+            const tasks = [
+                new TaskBuilder().description('Overdue').dueDate('2028-02-24').build(),
+                new TaskBuilder().description('Leap day').dueDate('2028-02-29').build(),
+                new TaskBuilder().description('End').dueDate('2028-03-02').build(),
+                new TaskBuilder().description('Later').dueDate('2028-03-03').build(),
+                new TaskBuilder().description('Undated').build(),
+            ];
+            expect(matches(source, tasks).sort()).toEqual(['End', 'Leap day', 'Undated']);
+            expect(isVisualInstruction('due today ... in 6 days {{query.file.path}}')).toBe(false);
+            expect(isVisualInstruction('due today ... in 6 days OR (not done)')).toBe(false);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('describes a local negative branch without turning it into a global exclusion', () => {
         const tag = (value: string): VisualNode => ({ ...createVisualRule('tag'), operator: 'exact', value });
         const summary = describeVisualConditions([

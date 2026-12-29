@@ -1,9 +1,13 @@
 import type { OptionalTasksFile } from '../Scripting/TasksFile';
 import type { Task } from '../Task/Task';
 import { GlobalQuery } from '../Config/GlobalQuery';
+import { nextSevenDays } from '../DateTime/DateParser';
 import { QueryFileDefaults } from '../Query/QueryFileDefaults';
 import { sampleQuery } from '../Query/QuerySample';
 import { getQueryForQueryRenderer } from '../Query/QueryRendererHelper';
+
+export const upcomingDue = 'due ' + nextSevenDays;
+export const upcomingLabel = 'Ближайшие 7 дней, включая сегодня';
 
 export const choices = {
     status: [
@@ -18,6 +22,7 @@ export const choices = {
         ['due before today', 'До сегодняшнего дня'],
         ['due before tomorrow', 'До конца дня'],
         ['due this week', 'На этой неделе'],
+        [upcomingDue, upcomingLabel],
         ['no due date', 'Без срока'],
         ['has due date', 'Есть срок'],
     ],
@@ -42,6 +47,7 @@ export const choices = {
     group: [
         ['', 'Без группировки'],
         ['group by filename', 'По заметке'],
+        ['group by heading', 'По заголовку раздела'],
         ['group by folder', 'По папке'],
         ['group by due', 'По сроку'],
         ['group by status', 'По статусу'],
