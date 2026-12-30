@@ -240,7 +240,19 @@
     "inferredDate": "Из имени файла",
     "optionsShort": "Настройки",
     "actionsHint": "Tab — действия с задачей",
-    "matchCount": "Найдено · {{total}}"
+    "matchCount": "Найдено · {{total}}",
+    "foldRepeats": "Свернуть повторы",
+    "foldHint": "Собрать одинаковые строки после фильтрации. Shift+Tab из поля поиска.",
+    "foldedCount": "Найдено · {{total}} · После сворачивания · {{rows}}",
+    "foldedOpenHint": "Enter — раскрыть группу или открыть задачу",
+    "sourceCount_one": "{{count}} источник",
+    "sourceCount_few": "{{count}} источника",
+    "sourceCount_many": "{{count}} источников",
+    "sourceCount_other": "{{count}} источника",
+    "sourceLine": "Строка {{line}}",
+    "sourceHint": "Чтобы сменить статус одной задачи, нажмите «Изменить» у нужной строки.",
+    "previousSources": "Предыдущие",
+    "nextSources": "Следующие"
   },
   "recurrenceEditor": {
     "label": "Повторять",

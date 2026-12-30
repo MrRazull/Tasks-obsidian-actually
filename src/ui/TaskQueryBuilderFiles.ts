@@ -53,6 +53,7 @@ function button(parent: HTMLElement, label: string) {
 export class TaskQueryBuilderFiles {
     readonly toggle: HTMLButtonElement;
     private readonly current: HTMLButtonElement;
+    private readonly portable: HTMLButtonElement;
     private readonly clear: HTMLButtonElement;
     private readonly chips: HTMLElement;
     private readonly panel: HTMLElement;
@@ -72,7 +73,8 @@ export class TaskQueryBuilderFiles {
         private readonly currentPath: string,
         initial: string[],
         locked: boolean,
-        private readonly onChange: (paths: string[]) => void,
+        private readonly onChange: (paths: string[], dynamic: boolean) => void,
+        private dynamic = false,
     ) {
         this.selected = new Set(initial);
         const area = parent.createDiv({ cls: 'tqb-files' });
@@ -82,15 +84,27 @@ export class TaskQueryBuilderFiles {
         this.toggle.setAttribute('aria-controls', this.id);
         this.toggle.setAttribute('aria-expanded', 'false');
         this.toggle.addEventListener('click', () => (this.panel.hidden ? this.open() : this.collapse()));
-        this.current = button(bar, 'Эта заметка');
+        this.current = button(bar, 'Именно этот файл');
         this.current.dataset.queryFileCurrent = '';
-        this.current.title = currentPath;
-        this.current.setAttribute('aria-label', 'Добавить открытую заметку ' + currentPath);
+        this.current.title = 'При копировании списка сохранится путь ' + currentPath;
+        this.current.setAttribute('aria-label', 'Именно этот файл · ' + currentPath);
         this.current.addEventListener('click', () => this.add(currentPath));
+        this.portable = button(bar, 'Из заметки со списком');
+        this.portable.dataset.queryFileDynamic = '';
+        this.portable.title = 'В каждой копии списка будут задачи той заметки, куда его вставили.';
+        this.portable.addEventListener('click', () => {
+            if (this.dynamic || this.portable.disabled) return;
+            this.collapse();
+            this.selected.clear();
+            this.dynamic = true;
+            this.changed();
+            this.portable.focus();
+        });
         this.clear = button(bar, 'Искать во всех');
         this.clear.dataset.queryFilesClear = '';
         this.clear.addEventListener('click', () => {
             this.selected.clear();
+            this.dynamic = false;
             this.changed();
             (this.panel.hidden ? this.toggle : this.input).focus();
         });
@@ -98,6 +112,8 @@ export class TaskQueryBuilderFiles {
         this.hint = area.createDiv({ cls: 'tqb-files-hint' });
         this.hint.id = this.id + '-hint';
         this.toggle.setAttribute('aria-describedby', this.hint.id);
+        this.portable.setAttribute('aria-describedby', this.hint.id);
+        this.current.setAttribute('aria-describedby', this.hint.id);
         this.panel = area.createDiv({ cls: 'tqb-file-picker' });
         this.panel.id = this.id;
         this.panel.hidden = true;
@@ -159,8 +175,9 @@ export class TaskQueryBuilderFiles {
         return true;
     }
 
-    reset(paths: readonly string[] = []) {
+    reset(paths: readonly string[] = [], dynamic = false) {
         if (this.toggle.disabled) return;
+        this.dynamic = dynamic;
         this.selected.clear();
         for (const path of paths) this.selected.add(path);
         this.collapse();
@@ -169,20 +186,44 @@ export class TaskQueryBuilderFiles {
 
     private draw() {
         const count = this.selected.size;
+        const onlyCurrent = count === 1 && this.selected.has(this.currentPath);
         this.toggle.textContent = this.toggle.disabled
             ? 'Заметки указаны в тексте списка'
-            : count
-              ? 'Добавить заметки'
-              : 'Выбрать заметки';
+            : this.dynamic
+              ? 'Выбрать вместо неё'
+              : count
+                ? 'Добавить заметки'
+                : 'Выбрать заметки';
         this.current.hidden = this.toggle.disabled || !this.currentPath || this.selected.has(this.currentPath);
-        this.current.textContent = count ? 'Добавить открытую' : 'Эта заметка';
-        this.clear.hidden = this.toggle.disabled || !count;
+        this.current.textContent = count ? 'Добавить открытую' : 'Именно этот файл';
+        this.portable.hidden = this.toggle.disabled || !this.currentPath;
+        this.portable.disabled = this.portable.hidden || (count > 0 && !onlyCurrent);
+        this.portable.setAttribute('aria-pressed', String(this.dynamic));
+        this.clear.hidden = this.toggle.disabled || (!count && !this.dynamic);
         this.chips.empty();
         this.hint.textContent = this.toggle.disabled
             ? 'Место поиска задано вручную.'
-            : count
-              ? 'Ищу только в выбранных заметках.'
-              : 'Ищу во всех заметках.';
+            : this.dynamic
+              ? 'В каждой копии списка будут задачи из той заметки, куда его вставили.'
+              : onlyCurrent
+                ? 'При копировании списка сохранится выбранный путь.'
+                : count
+                  ? 'Ищу в выбранных файлах. Чтобы перейти к шаблону, сначала снимите выбор.'
+                  : 'Ищу во всех заметках. Для шаблона выберите «Из заметки со списком».';
+        if (this.dynamic && !this.toggle.disabled) {
+            const chip = this.chips.createDiv({ cls: 'tqb-file-chip' });
+            chip.dataset.queryFileDynamicChip = '';
+            chip.createSpan().textContent = 'Из заметки со списком';
+            const remove = button(chip, '×');
+            remove.dataset.queryFileDynamicRemove = '';
+            remove.setAttribute('aria-label', 'Убрать ограничение по заметке со списком');
+            remove.title = 'Искать во всех заметках';
+            remove.addEventListener('click', () => {
+                this.dynamic = false;
+                this.changed();
+                this.portable.focus();
+            });
+        }
         for (const path of this.selected) {
             const chip = this.chips.createDiv({ cls: 'tqb-file-chip' });
             chip.dataset.queryFileChip = path;
@@ -205,11 +246,12 @@ export class TaskQueryBuilderFiles {
     private changed() {
         this.draw();
         if (!this.panel.hidden) this.search();
-        this.onChange(Array.from(this.selected));
+        this.onChange(Array.from(this.selected), this.dynamic);
     }
 
     private add(path: string) {
-        if (this.selected.has(path)) return;
+        if (this.toggle.disabled || this.selected.has(path)) return;
+        this.dynamic = false;
         this.selected.add(path);
         this.changed();
         if (this.panel.hidden) {

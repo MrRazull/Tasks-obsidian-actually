@@ -1,5 +1,13 @@
 import { continueLines } from '../Query/Scanner';
-import { type Field, type Fields, emptyFields, readQuery, upcomingDue, upcomingLabel } from './TaskQueryBuilderModel';
+import {
+    type Field,
+    type Fields,
+    dynamicFileFilter,
+    emptyFields,
+    readQuery,
+    upcomingDue,
+    upcomingLabel,
+} from './TaskQueryBuilderModel';
 
 export type VisualNode =
     | { kind: 'rule'; field: string; operator: string; value: string; end: string; sourceId?: number }
@@ -685,6 +693,7 @@ function findLineIndex(offsets: number[], offset: number) {
 function isOneSafeInstruction(line: string) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('#')) return true;
+    if (trimmed === dynamicFileFilter) return true;
     if (trimmed.includes('{{') || trimmed.includes('}}')) return false;
     if (baseFieldInstruction(trimmed)) return true;
     if (/^(?:ignore global query|explain|short mode|full mode)$/i.test(trimmed)) return true;

@@ -1,4 +1,5 @@
 import type { OptionalTasksFile } from '../Scripting/TasksFile';
+import { escapeQueryFilePath } from '../Scripting/KnownPlaceholderResolver';
 import type { Task } from '../Task/Task';
 import { GlobalQuery } from '../Config/GlobalQuery';
 import { nextSevenDays } from '../DateTime/DateParser';
@@ -8,6 +9,7 @@ import { getQueryForQueryRenderer } from '../Query/QueryRendererHelper';
 
 export const upcomingDue = 'due ' + nextSevenDays;
 export const upcomingLabel = 'Ближайшие 7 дней, включая сегодня';
+export const dynamicFileFilter = 'path regex matches /^{{query.file.pathRegex}}$/';
 
 export const choices = {
     status: [
@@ -73,6 +75,7 @@ export const emptyFields = {
     due: '',
     path: '',
     filePaths: [] as string[],
+    dynamicFile: false,
     tag: '',
     description: '',
     priority: '',
@@ -98,21 +101,14 @@ const filePatternOverhead = filePatternStart.length + filePatternEnd.length;
 // the resulting Markdown also works with the released plugin.
 const maxFilePatternLength = 500;
 
-function escapeFilePath(path: string) {
-    // Keep quotes out of Boolean delimiters and backticks out of Markdown fences.
-    return path
-        .replace(/[.*+?^${}()|[\]/\\]/g, '\\$&')
-        .replace(/["`\r\n\u2028\u2029]/g, (character) => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'));
-}
-
-function filePathError(path: string) {
+function filePathError(path: string, overhead = filePatternOverhead) {
     if (
         !/\.md$/i.test(path) ||
         /[\\\0]|^[A-Za-z]:/.test(path) ||
         path.split('/').some((part) => !part || part === '.' || part === '..')
     )
         return 'Укажите путь к Markdown-файлу от корня хранилища.';
-    if (escapeFilePath(path).length + filePatternOverhead > maxFilePatternLength)
+    if (escapeQueryFilePath(path).length + overhead > maxFilePatternLength)
         return 'Путь к одному из файлов слишком длинный для фильтра Tasks.';
     return '';
 }
@@ -127,7 +123,7 @@ function writeFileFilter(paths: string[]) {
         length = filePatternOverhead;
     };
     for (const path of new Set(paths)) {
-        const literal = escapeFilePath(path);
+        const literal = escapeQueryFilePath(path);
         if (alternatives.length && length + 1 + literal.length > maxFilePatternLength) flush();
         length += literal.length + Number(alternatives.length > 0);
         alternatives.push(literal);
@@ -161,10 +157,12 @@ function readFileFilter(line: string) {
     return undefined;
 }
 
-type Instruction = [Exclude<Field, 'filePaths'>, string] | ['filePaths', string[]];
+// Both source modes own the same slot. A mixed or repeated source locks it.
+type Instruction = [Exclude<Field, 'filePaths' | 'dynamicFile'>, string] | ['filePaths', string[] | 'dynamic'];
 
 function instruction(line: string): Instruction | undefined {
     const value = line.trim();
+    if (value === dynamicFileFilter) return ['filePaths', 'dynamic'];
     if (!value || value.includes('{{')) return;
     if (value.startsWith(fileFilterPrefix) || value.startsWith('"' + fileFilterPrefix)) {
         const paths = readFileFilter(value);
@@ -209,22 +207,26 @@ export function readQuery(source: string) {
             continue;
         }
         slots.set(item[0], index);
-        if (item[0] === 'filePaths') values.filePaths = item[1];
-        else values[item[0]] = item[1];
+        if (item[0] === 'filePaths') {
+            if (item[1] === 'dynamic') values.dynamicFile = true;
+            else values.filePaths = item[1];
+        } else values[item[0]] = item[1];
     }
     function write(next: Fields) {
         const output: (string | undefined)[] = [...lines];
         const added: string[] = [];
         for (const key of keys) {
-            if (locked.has(key)) continue;
+            if (key === 'dynamicFile' || locked.has(key)) continue;
             let updated: string | undefined;
             if (key === 'filePaths') {
                 if (
+                    next.dynamicFile === values.dynamicFile &&
                     next.filePaths.length === values.filePaths.length &&
                     next.filePaths.every((path, i) => path === values.filePaths[i])
                 )
                     continue;
-                updated = writeFileFilter(next.filePaths) || undefined;
+                if (next.dynamicFile && next.filePaths.length) throw new Error(sourceConflict);
+                updated = next.dynamicFile ? dynamicFileFilter : writeFileFilter(next.filePaths) || undefined;
             } else {
                 if (next[key] === values[key]) continue;
                 const value = next[key].trim();
@@ -242,7 +244,14 @@ export function readQuery(source: string) {
     return { values, custom, locked, write };
 }
 
-export function fieldError(fields: Fields) {
+const sourceConflict = 'Выберите либо конкретные файлы, либо заметку со списком.';
+
+export function fieldError(fields: Fields, destination?: string) {
+    if (fields.dynamicFile && fields.filePaths.length) return sourceConflict;
+    if (fields.dynamicFile && destination !== undefined) {
+        const error = filePathError(destination, '^$'.length);
+        if (error) return error;
+    }
     if (calendarModes.some(([mode]) => mode === fields.due)) return 'Выберите дату в календаре.';
     if (fields.limit && (!/^[1-9]\d*$/.test(fields.limit) || !Number.isSafeInteger(Number(fields.limit))))
         return 'Укажите целое число больше нуля или оставьте лимит пустым.';
@@ -261,6 +270,7 @@ export function canPreview(source: string, file?: OptionalTasksFile) {
     return [source, GlobalQuery.getInstance().get(), new QueryFileDefaults().source(file)].every((text) =>
         text.split('\n').every((raw) => {
             const line = raw.trim();
+            if (line === dynamicFileFilter) return !!file?.path;
             if (line.includes('{{') || line.endsWith('\\')) return false;
             return (
                 !line ||

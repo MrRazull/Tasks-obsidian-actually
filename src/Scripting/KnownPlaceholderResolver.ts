@@ -1,4 +1,14 @@
+import { escapeRegExp } from '../lib/RegExpTools';
 import type { QueryContext } from './QueryContext';
+
+/** Literal path for a Tasks regex. Escape both braces individually so a file
+ * name containing {{...}} cannot become a placeholder on the next pass. */
+export function escapeQueryFilePath(path: string) {
+    return escapeRegExp(path).replace(
+        /["\x60\r\n\u2028\u2029]/g,
+        (character) => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'),
+    );
+}
 
 export type KnownPlaceholderResolution =
     | {
@@ -23,6 +33,9 @@ export function resolveKnownPlaceholder(reconstructed: string, queryContext: Que
     switch (placeholder) {
         case 'query.file.path':
             return resolved(queryFile.path);
+        case 'query.file.pathRegex':
+            if (!queryFile.path) throw new Error('Для поиска в заметке со списком нужен путь к этой заметке.');
+            return resolved(escapeQueryFilePath(queryFile.path));
         case 'query.file.pathWithoutExtension':
             return resolved(queryFile.pathWithoutExtension);
         case 'query.file.root':

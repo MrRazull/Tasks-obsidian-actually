@@ -105,6 +105,147 @@
     .tasks-quick-search-status.is-hidden {
         display: none;
     }
+
+    .tasks-quick-search-switch {
+        display: flex;
+        flex: 0 0 26px;
+        align-items: center;
+        height: 16px;
+        padding: 2px;
+        border-radius: 12px;
+        background: var(--text-faint);
+
+        &::before {
+            content: '';
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--background-primary);
+        }
+    }
+
+    .tasks-quick-search-fold[aria-checked='true'] .tasks-quick-search-switch {
+        justify-content: flex-end;
+        background: var(--interactive-accent);
+
+        &::before {
+            background: var(--text-on-accent);
+        }
+    }
+
+    .tasks-quick-search-group {
+        display: block;
+        padding: 4px;
+        white-space: normal;
+    }
+
+    .tasks-quick-search-group-toggle,
+    .tasks-quick-search-source-open {
+        width: 100%;
+        height: auto;
+        min-height: 40px;
+        min-width: 0;
+        padding: 7px;
+        background: transparent;
+        box-shadow: none;
+        border: 0;
+        color: var(--text-normal);
+        text-align: start;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+
+        &:hover {
+            background: var(--background-modifier-hover);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--interactive-accent);
+            outline-offset: -2px;
+        }
+
+        small {
+            display: block;
+            color: var(--text-muted);
+            font-size: var(--font-ui-smaller);
+            font-weight: var(--font-normal);
+            margin-top: 3px;
+        }
+    }
+
+    .tasks-quick-search-group-toggle {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        font-weight: var(--font-semibold);
+        line-height: 1.4;
+
+        &[aria-expanded='true'] .tasks-quick-search-group-chevron {
+            transform: rotate(90deg);
+        }
+    }
+
+    .tasks-quick-search-group-chevron {
+        display: flex;
+        color: var(--text-muted);
+    }
+
+    .tasks-quick-search-group-count {
+        padding: 4px 8px;
+        border-radius: var(--radius-m);
+        color: var(--text-accent);
+        background: var(--background-primary);
+        font-size: var(--font-ui-smaller);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .tasks-quick-search-sources {
+        margin: 4px 0 4px 14px;
+        padding-inline-start: 8px;
+        border-inline-start: 2px solid var(--interactive-accent);
+        max-height: min(40vh, 25rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        cursor: default;
+        background: var(--background-primary);
+    }
+
+    .tasks-quick-search-source-pages,
+    .tasks-quick-search-source-hint {
+        padding: 7px;
+        color: var(--text-muted);
+        line-height: 1.45;
+        font-size: var(--font-ui-smaller);
+    }
+
+    .tasks-quick-search-source-pages {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .tasks-quick-search-source {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px;
+        border-top: 1px solid var(--background-modifier-border);
+        padding: 4px;
+
+        &:focus-within {
+            background: var(--background-modifier-hover);
+        }
+
+        .tasks-quick-search-source-open {
+            display: block;
+            flex: 1 1 12rem;
+            font-size: var(--font-ui-small);
+            line-height: 1.4;
+        }
+    }
 }
 
 .tasks-quick-search-result {
@@ -222,6 +363,20 @@
 }
 
 @container quick-picker (max-width: 40rem) {
+    .tasks-quick-search-modal-container .tasks-quick-search-sources {
+        margin-inline-start: 4px;
+        padding-inline-start: 4px;
+    }
+
+    .tasks-quick-search-modal-container .tasks-quick-search-group-toggle {
+        grid-template-columns: auto minmax(0, 1fr);
+
+        .tasks-quick-search-group-count {
+            grid-column: 2;
+            justify-self: start;
+        }
+    }
+
     .tasks-quick-search-result,
     .tasks-quick-search-result:has(.tasks-quick-search-result-link-board) {
         grid-template-columns: minmax(0, 1fr) fit-content(32%);

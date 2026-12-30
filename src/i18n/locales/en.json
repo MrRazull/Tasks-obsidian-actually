@@ -236,7 +236,17 @@
     "inferredDate": "From file name",
     "optionsShort": "Options",
     "actionsHint": "Tab — task actions",
-    "matchCount": "Found · {{total}}"
+    "matchCount": "Found · {{total}}",
+    "foldRepeats": "Collapse duplicates",
+    "foldHint": "Group identical lines after filtering. Shift+Tab from the search field.",
+    "foldedCount": "Found · {{total}} · After grouping · {{rows}}",
+    "foldedOpenHint": "Enter to expand a group or open a task",
+    "sourceCount_one": "{{count}} source",
+    "sourceCount_other": "{{count}} sources",
+    "sourceLine": "Line {{line}}",
+    "sourceHint": "Choose Edit on a specific row to change only that task’s status.",
+    "previousSources": "Previous",
+    "nextSources": "Next"
   },
   "recurrenceEditor": {
     "label": "Repeat",

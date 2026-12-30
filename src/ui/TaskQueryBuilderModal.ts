@@ -28,7 +28,7 @@ const quickLabels: Readonly<Record<string, string>> = {
 const displayCount = new Intl.NumberFormat('ru-RU');
 const pluralForms = new Intl.PluralRules('ru');
 type Control = HTMLSelectElement | HTMLInputElement;
-type TextField = Exclude<Field, 'filePaths'>;
+type TextField = Exclude<Field, 'filePaths' | 'dynamicFile'>;
 type DraftFilters = { values: Fields; conditions: VisualNode[] };
 
 export class TaskQueryBuilderModal extends Modal {
@@ -122,10 +122,12 @@ export class TaskQueryBuilderModal extends Modal {
             this.file.path,
             this.values.filePaths,
             this.model.locked.has('filePaths'),
-            (paths) => {
+            (paths, dynamic) => {
                 this.values.filePaths = paths;
+                this.values.dynamicFile = dynamic;
                 this.schedule();
             },
+            this.values.dynamicFile,
         );
         const conditionsHeading = editor.createEl('h3', { text: 'Какие задачи показать', cls: 'tqb-heading' });
         conditionsHeading.classList.add('tqb-conditions-heading');
@@ -303,7 +305,8 @@ export class TaskQueryBuilderModal extends Modal {
         if (!this.model.locked.has('due')) this.date.value = calendarValue(this.values.due)?.date ?? '';
         if (!this.model.locked.has('filePaths')) {
             this.values.filePaths = draft.values.filePaths.slice();
-            this.files.reset(this.values.filePaths);
+            this.values.dynamicFile = draft.values.dynamicFile;
+            this.files.reset(this.values.filePaths, this.values.dynamicFile);
         }
         this.conditions = draft.conditions;
         this.visualEditor.reset(this.conditions);
@@ -435,11 +438,13 @@ export class TaskQueryBuilderModal extends Modal {
         const fileCount = this.values.filePaths.length;
         const place = this.model.locked.has('filePaths')
             ? 'Место поиска задано вручную'
-            : fileCount === 0
-              ? 'Во всех заметках'
-              : fileCount === 1
-                ? 'В одной заметке'
-                : 'В ' + displayCount.format(fileCount) + ' заметках';
+            : this.values.dynamicFile
+              ? 'Из заметки со списком'
+              : fileCount === 0
+                ? 'Во всех заметках'
+                : fileCount === 1
+                  ? 'В одной заметке'
+                  : 'В ' + displayCount.format(fileCount) + ' заметках';
         const status = (this.inputs.get('status') as HTMLSelectElement).selectedOptions[0]?.textContent;
         const due = this.inputs.get('due') as HTMLSelectElement;
         due.options[0].textContent = this.conditions.length ? 'Без общего ограничения' : 'Любой срок';
@@ -453,6 +458,11 @@ export class TaskQueryBuilderModal extends Modal {
         if (this.values.description || this.values.priority || this.values.path || this.values.tag)
             filters.push('Действуют фильтры из прежнего списка');
         this.summary.textContent = filters.filter(Boolean).join(' · ');
+        if (this.values.dynamicFile && !this.model.locked.has('filePaths')) {
+            const origin = this.summary.createDiv({ cls: 'tqb-file-origin' });
+            origin.createSpan({ text: 'Сейчас · ' });
+            origin.createSpan({ text: this.file.path }).dataset.queryFileDynamicPath = '';
+        }
         this.visualSummary.empty();
         this.visualSummary.hidden = !!visualProblem || !this.conditions.length;
         if (this.visualSummary.hidden) return;
@@ -469,7 +479,7 @@ export class TaskQueryBuilderModal extends Modal {
 
     private updateContext(source: string) {
         const { globalFilter, globalSource, noteSource, ignoresGlobal } = visualContext(source, this.file);
-        const key = JSON.stringify([globalFilter, globalSource, noteSource, ignoresGlobal]);
+        const key = JSON.stringify([globalFilter, globalSource, noteSource, ignoresGlobal, this.values.dynamicFile]);
         if (key === this.contextKey) return;
         this.contextKey = key;
         const active: string[] = [];
@@ -496,6 +506,8 @@ export class TaskQueryBuilderModal extends Modal {
         this.copyHint.textContent = noteSource
             ? 'Копируется текст блока. Свойства заметки «' + this.file.path + '» действуют отдельно.'
             : 'Общие настройки Tasks применяются при выполнении блока.';
+        if (this.values.dynamicFile)
+            this.copyHint.textContent += ' Список будет искать задачи в заметке, куда вы его вставите.';
     }
 
     private async copyQuery() {
@@ -528,7 +540,7 @@ export class TaskQueryBuilderModal extends Modal {
         this.updateSummary(visualProblem);
         const problem =
             visualProblem ||
-            fieldError(this.values) ||
+            fieldError(this.values, this.file.path) ||
             (!this.dateRow.hidden && !this.date.validity.valid ? 'Выберите дату в календаре.' : '') ||
             (!this.inputs.get('limit')!.validity.valid ? 'Проверьте лимит задач.' : '');
         this.examples.empty();
@@ -608,7 +620,13 @@ export class TaskQueryBuilderModal extends Modal {
                     this.error.scrollIntoView?.({ block: 'nearest' });
                 return false;
             }
-            if (problem && fieldError({ ...emptyFields, filePaths: this.values.filePaths })) {
+            if (
+                problem &&
+                fieldError(
+                    { ...emptyFields, filePaths: this.values.filePaths, dynamicFile: this.values.dynamicFile },
+                    this.file.path,
+                )
+            ) {
                 this.files.toggle.setAttribute('aria-invalid', 'true');
                 this.files.toggle.closest('.tqb-files')?.after(this.error);
                 if (submitting) {

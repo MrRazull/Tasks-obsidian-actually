@@ -305,6 +305,9 @@
         button {
             padding: 5px 10px;
             height: auto;
+            max-width: 100%;
+            white-space: normal;
+            overflow-wrap: anywhere;
             font-size: inherit;
             background: var(--background-secondary);
             border: 1px solid var(--background-modifier-border);
@@ -313,7 +316,8 @@
             &:hover:not(:disabled) {
                 background: var(--background-modifier-hover);
             }
-            &[aria-expanded='true'] {
+            &[aria-expanded='true'],
+            &[aria-pressed='true'] {
                 border-color: var(--interactive-accent);
             }
             &[aria-invalid='true'] {
@@ -357,7 +361,8 @@
             overflow-wrap: anywhere;
             padding-block: 4px;
         }
-        button[data-query-file-remove] {
+        button[data-query-file-remove],
+        button[data-query-file-dynamic-remove] {
             background: transparent;
             border-color: transparent;
             font-size: var(--font-ui-medium);
@@ -374,6 +379,12 @@
         line-height: 1.4;
         color: var(--text-muted);
         margin-top: 5px;
+    }
+
+    .tqb-file-origin {
+        margin-top: 3px;
+        color: var(--text-normal);
+        overflow-wrap: anywhere;
     }
 
     .tqb-file-picker {
@@ -603,6 +614,7 @@
 
     @media (pointer: coarse) {
         .tqb-file-chip button[data-query-file-remove],
+        .tqb-file-chip button[data-query-file-dynamic-remove],
         .tqb-file-picker .tqb-file-option {
             min-height: 44px;
             min-width: 44px;
