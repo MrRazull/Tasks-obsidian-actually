@@ -1,12 +1,53 @@
-<h1 align="center">Obsidian Tasks</h1>
+# ![Tasks для Obsidian](.github/cover.svg)
 
-<p align="center">Task management for the <a href="https://obsidian.md/">Obsidian</a> knowledge base.</p>
+**Соберите задачи из разных заметок в один список.** Выберите файлы и сроки в конструкторе, посмотрите результат и вставьте список в заметку. Отметка о выполнении обновит исходную задачу.
 
-<p align="center"><a href="https://publish.obsidian.md/tasks/">User Guide</a> - <a href="https://publish.obsidian.md/tasks-contributing/">Contributing Guide</a> - <a href="https://github.com/orgs/obsidian-tasks-group/projects/4/views/1">Roadmap</a></p>
+[**Скачать для Windows · 8.6.7**](https://github.com/MrRazull/Tasks-obsidian-actually/releases/latest/download/Install-Tasks.exe) · [Установка вручную](#установка-вручную) · [Что нового](CHANGELOG.md) · [Все выпуски](https://github.com/MrRazull/Tasks-obsidian-actually/releases)
 
-Track tasks across your entire vault. Query them and mark them as done wherever you want. Supports due dates, recurring tasks (repetition), done dates, sub-set of checklist items, and filtering.
+**Obsidian 1.13.1+** · [Файлы версии 8.6.7](https://github.com/MrRazull/Tasks-obsidian-actually/releases/tag/windows-installer-8.6.7) · [Исходный проект](https://github.com/obsidian-tasks-group/obsidian-tasks) · [MIT](LICENSE)
 
-_You can toggle the task status in any view or query and it will update the source file._
+> [!IMPORTANT]
+> У этой сборки и оригинального плагина один идентификатор `obsidian-tasks-plugin`. Установка заменит существующую версию. Сохраните копию папки плагина. Обновление из каталога Obsidian может вернуть оригинальную сборку.
+
+## Первый список
+
+1. В палитре команд выберите **Вставить или настроить список задач**.
+2. Для недельного плана выберите незавершённые задачи и **Ближайшие 7 дней, включая сегодня**. Проверьте примеры и нажмите **Вставить список**.
+3. Нажмите на задачу в списке, чтобы перейти к источнику. Для работы на доске используйте [Kanban для Obsidian](https://github.com/MrRazull/Kanban-obsidian-actually).
+
+[Конструктор запросов](#конструктор-запросов-tasks) · [Поиск среди повторов](#как-найти-одну-задачу-среди-повторов) · [Пример блока Tasks](#пример-блока-tasks)
+
+Для переносимых списков из шаблона нужна эта сборка Tasks **8.6.7 или новее на каждом устройстве**. Для работы вместе с Kanban 2.3.8 нужен Obsidian 1.15.1 или новее.
+
+## Установка в Windows
+
+1. Закройте Obsidian и запустите [`Install-Tasks.exe`](https://github.com/MrRazull/Tasks-obsidian-actually/releases/latest/download/Install-Tasks.exe). **Если найдено одно хранилище, установка начнётся сразу.** Если хранилищ несколько, выберите нужное или введите путь вручную.
+2. Запустите Obsidian. При первой установке включите **Tasks** в разделе **Настройки → Сторонние плагины**. При обновлении настройки и состояние включения сохраняются.
+
+Копии заменённых файлов установщик сохраняет в `%LOCALAPPDATA%\Obsidian Plugin Backups`.
+
+## Установка вручную
+
+1. Откройте [последний выпуск](https://github.com/MrRazull/Tasks-obsidian-actually/releases/latest) и скачайте из **Assets** три файла одного выпуска — `main.js`, `manifest.json` и `styles.css`.
+2. Закройте Obsidian и поместите файлы в `.obsidian/plugins/obsidian-tasks-plugin/` внутри нужного хранилища. Создайте папку, если её ещё нет. Сохраните существующий `data.json` с настройками.
+3. Откройте хранилище и включите **Tasks**. Сверьте номер версии в списке плагинов с выбранным выпуском.
+
+## Конструктор запросов Tasks
+
+В редакторе заметки поставьте курсор на нужной строке. Вызовите **Вставить или настроить список задач** из контекстного меню или палитры команд. Если строка занята, список появится под ней.
+
+1. В разделе **Где искать** выберите заметки или оставьте поиск по всему хранилищу. В разделе **Какие задачи показать** задайте статус и срок.
+2. Нажмите **Добавить условие**, выберите свойство, правило и значение. Для сочетаний откройте **Добавить группу или исключение**. Условия верхнего уровня действуют вместе. Внутри группы можно выбрать **Все условия**, **Хотя бы одно** или **Ни одно**. Для общего исключения есть **Исключить из всего списка**.
+3. В разделе **Вид и порядок** задайте сортировку, группировку или лимит. При большом списке предпросмотр сначала может показать число совпадений до раскладки. Кнопка **Посчитать итог** пересчитает число задач с учётом группировки и лимитов.
+4. Сверьте краткую сводку и примеры. В ней раздельно видны условия списка, общее исключение и фильтры из свойств заметки. На узкой панели есть переходы **Предпросмотр** и **К условиям**. Нажмите **Вставить список** или Ctrl+Enter (на Mac ⌘+Enter). Список обновляется вместе с задачами.
+
+Чтобы искать в конкретных заметках, нажмите **Выбрать заметки** и введите название или часть пути. Выберите один или несколько результатов. Стрелки переключают варианты, Enter добавляет заметку, Esc сворачивает поиск. Кнопка **Именно этот файл** добавляет открытую заметку. Список задач включает любую из выбранных заметок и учитывает остальные условия. После перемещения или переименования заметки выберите её по новому пути.
+
+Для правки нажмите **Настроить список задач** на панели списка или вызовите команду, когда курсор находится внутри блока Tasks. **Очистить фильтры** создаёт черновик без фильтров. Сразу после очистки можно вернуть предыдущие условия. Дополнительные строки сохраняются. Сложные и повторяющиеся правила можно проверить в разделе **Текст запроса**. Если в блоке, свойствах заметки или общих настройках есть пользовательские выражения, шаблоны либо неподдерживаемые инструкции, конструктор пропустит автоматический предпросмотр. Список в заметке обрабатывается обычным движком Tasks. Если исходный текст изменился, откройте конструктор заново.
+
+### Связь с Kanban
+
+Обычные задачи в заметках остаются в Tasks. Для показа конкретной задачи на доске выберите **Связать с доской** в поиске, планировании, меню задачи или редакторе. Укажите колонку и подтвердите выбор. Затем **На доску** открывает уже связанную карточку. Нужна совместимая сборка Kanban.
 
 ## Изменения в версии 8.6.7
 
@@ -24,7 +65,7 @@ _You can toggle the task status in any view or query and it will update the sour
 2. Выберите «Незавершённые» и «Любой срок». Вставьте список в шаблон.
 3. Создайте по нему две заметки. В каждой отобразятся только её собственные задачи, даже если у заметок одинаковые имена в разных папках.
 
-Для такого списка нужна приватная сборка Tasks 8.6.7 или новее на каждом устройстве. Строка `path regex matches /^{{query.file.pathRegex}}$/` учитывает полный путь и специальные символы. JavaScript включать не нужно. Чтобы копия всегда показывала задачи исходного файла, выберите **Именно этот файл**.
+Для такого списка нужна эта сборка Tasks 8.6.7 или новее на каждом устройстве. Строка `path regex matches /^{{query.file.pathRegex}}$/` учитывает полный путь и специальные символы. JavaScript включать не нужно. Чтобы копия всегда показывала задачи исходного файла, выберите **Именно этот файл**.
 
 ### Как собрать задачи по встречам
 
@@ -71,9 +112,7 @@ not done
 - **Фильтр запроса** сначала ищет среди показанных задач. Для поиска за пределами лимита введите текст и выберите «Искать до лимита». Остальные ограничения запроса действуют. Очистка фильтра возвращает обычную выдачу.
 - **Перенос даты** на узкой панели находится в меню «Ещё». Проверьте поле, текущую и будущую даты перед выбором. Дата, полученная из названия файла, подписана в форме, поиске и планировании.
 
-## Доработки в этой версии
-
-Приватная сборка **8.6.7** основана на Tasks 8.6.0. [Актуальный установщик для Windows](https://github.com/MrRazull/Tasks-obsidian-actually/releases/latest/download/Install-Tasks.exe)
+## Быстрый ввод и редактирование
 
 При одновременном вводе в нескольких строках автодата и время сохраняют все курсоры. Дальнейший ввод продолжится в тех же строках.
 
@@ -82,134 +121,54 @@ not done
 - **Форма задачи и поиск**. Команда **Tasks: Create or edit task** открывает компактную форму. Параметры быстрого поиска доступны в настройках и в окне поиска.
 - **Планирование и правки**. Используйте **Планирование задач**, **Предпросмотр запроса** или **Инспектор целостности** из палитры команд.
 
-Для сборки выполните `yarn` и `yarn build` с Node.js 22.12 или новее. Obsidian загружает файлы `main.js`, `manifest.json` и `styles.css`.
+## Пример блока Tasks
 
----
+Создайте задачу в заметке. Если в настройках включён глобальный фильтр, добавьте его к каждой строке. Например, для фильтра `#task` подойдёт такая запись.
 
-For changes in each release, please check the releases page: <https://github.com/obsidian-tasks-group/obsidian-tasks/releases>
-
----
-
-## Screenshots
-
-- _All screenshots assume the [global filter](https://publish.obsidian.md/tasks/Getting+Started/Global+Filter) `#task` which is not set by default (see also [installation](https://publish.obsidian.md/tasks/Installation/Installation))._
-- _The theme is default Obsidian theme._
-
-![ACME Tasks](https://github.com/obsidian-tasks-group/obsidian-tasks/raw/main/docs/images/acme.png)
-The `ACME` note has some tasks.
-
-![Important Project Tasks](https://github.com/obsidian-tasks-group/obsidian-tasks/raw/main/docs/images/important_project.png)
-The `Important Project` note also has some tasks.
-
-![Tasks Queries](https://github.com/obsidian-tasks-group/obsidian-tasks/raw/main/docs/images/tasks_queries.png)
-The `Tasks` note gathers all tasks from the vault and displays them using queries.
-
-![Create or Edit Modal](https://github.com/obsidian-tasks-group/obsidian-tasks/raw/main/docs/images/modal.png)
-The `Tasks: Create or edit` command helps you when editing a task.
-
-## Installation
-
-### Установка этой сборки в Windows
-
-Запустите скачанный EXE. Если установщик найдёт одно хранилище, он сразу установит Tasks. Если вариантов несколько, выберите нужный. Путь можно вставить вручную. [Скачать Install-Tasks.exe](https://github.com/MrRazull/Tasks-obsidian-actually/releases/latest/download/Install-Tasks.exe)
-
-При первой установке включите **Tasks** в **Настройки → Сторонние плагины**. После обновления перезапустите Obsidian. Настройки и состояние включения сохраняются, заменённые файлы копируются в %LOCALAPPDATA%\Obsidian Plugin Backups.
-
-1. Check the settings. It makes sense to set the global filter early on (if you want one).
-2. Replace the "Toggle checkbox status" hotkey with "Tasks: Toggle Done".
-    - I recommend you remove the original toggle hotkey and set the "Tasks" toggle to `Ctrl + Enter` (or `Cmd + Enter` on a mac).
-
-## Getting Started
-
-### Write some tasks
-
-Create a few tasks in a Markdown note in your vault. For example:
-
-```text
-- [ ] Something non-important, with no date
-- [ ] Remember to do that important thing - with a due date 📅 2022-12-17
-- [ ] Send Kate a birthday card - with a scheduled date 🔁 every January on the 4th ⏳ 2023-01-04
+```markdown
+- [ ] #task Отправить итоги встречи 📅 2026-12-30
 ```
 
-Find out more in [Getting Started](https://publish.obsidian.md/tasks/Getting+Started/Getting+Started), and its sub-sections.
-
-### Create your first Tasks search
-
-And then write a Tasks search block somewhere in your Obsidian vault, to find the tasks that are interesting.
-
-Here is an example that shows a few different features. View it in Reading or Live Preview modes to see the results.
+Вставьте приведённый ниже блок в заметку и откройте режим чтения или Live Preview. Вы увидите до 100 незавершённых задач со сроком сегодня или раньше. Группы соответствуют файлам. Строку `explain` можно убрать, когда объяснение запроса больше не нужно.
 
 ````text
 ```tasks
-# Only tasks that are not done, that is, which begin like this (but without the quotes):
-#   '- [ ] ' or
-#   '* [ ] ' or
-#   '1. [ ] '
-# Indented tasks are supported, but only single-line tasks.
 not done
-
-# Tasks due today or earlier:
 due before tomorrow
-
-# Restrict to at most 100 tasks.
-# If you ask Tasks to display many hundreds or thousands of tasks,
-# Obsidian's editing performance really slows down.
 limit 100
-
-# Group and sort the output:
 group by filename
 sort by due reverse
 sort by description
-
-# Optionally, ask Tasks to explain how it interpreted this query:
 explain
 ```
 ````
 
-Find out more in [Queries](https://publish.obsidian.md/tasks/Queries/Queries), and its sub-sections.
+Для переключения статуса можно назначить команде **Tasks: Toggle Done** сочетание Ctrl+Enter или ⌘+Enter вместо стандартного переключателя Obsidian.
 
-## Documentation
+<details>
+<summary>Примеры из оригинального Tasks</summary>
 
-For user documentation, please check [https://publish.obsidian.md/tasks/](https://publish.obsidian.md/tasks/).
+На снимках используется стандартная тема Obsidian и глобальный фильтр `#task`. По умолчанию этот фильтр выключен.
 
-## Development
+| Первая заметка | Вторая заметка |
+| --- | --- |
+| ![Задачи ACME](docs/images/acme.png) | ![Задачи Important Project](docs/images/important_project.png) |
 
-Clone the repository, run `yarn` to install the dependencies, and run `yarn dev` to compile the plugin and watch file changes.
+![Один список для двух заметок](docs/images/tasks_queries.png)
 
-Для сборки установщика выполните в корне репозитория.
+![Окно редактирования задачи](docs/images/modal.png)
+
+</details>
+
+## Справка и разработка
+
+Эта сборка основана на [Obsidian Tasks 8.6.0](https://github.com/obsidian-tasks-group/obsidian-tasks). [Руководство](https://publish.obsidian.md/tasks/), [синтаксис запросов](https://publish.obsidian.md/tasks/Queries/Queries), [план развития](https://github.com/orgs/obsidian-tasks-group/projects/4/views/1) и [руководство для разработчиков](https://publish.obsidian.md/tasks-contributing/) относятся к оригинальному проекту. [Поддержать Clare Macrae](https://github.com/sponsors/claremacrae), разработчицу оригинального Tasks.
+
+Для сборки этой версии используйте Node.js 22.12 или новее. Выполните `yarn`, затем `yarn build`. Для разработки с отслеживанием изменений используйте `yarn dev`.
+
+Для сборки установщика Windows выполните команды из корня репозитория.
 
 ```powershell
 npm run build
 .\installer\windows\build.ps1 -BundleDir . -OutputPath ..\Install-Tasks.exe
 ```
-
-Then see [the Contributing Guide](https://publish.obsidian.md/tasks-contributing).
-
-## Donations
-
-The plugin is completely free to use, and very willingly developed and supported by Clare Macrae since May 2022.
-
-If you have particularly been helped by the Tasks plugin and wish to support it, please see the following link.
-
-- <https://github.com/sponsors/claremacrae>
-
-Donations will go towards my computing costs and licenses for development tools that I use for productivity.
-
-Thank you 🙏.
-
-## Конструктор запросов Tasks
-
-В редакторе заметки поставьте курсор на нужной строке. Вызовите **Вставить или настроить список задач** из контекстного меню или палитры команд. Если строка занята, список появится под ней.
-
-1. В разделе **Где искать** выберите заметки или оставьте поиск по всему хранилищу. В разделе **Какие задачи показать** задайте статус и срок.
-2. Нажмите **Добавить условие**, выберите свойство, правило и значение. Для сочетаний откройте **Добавить группу или исключение**. Условия верхнего уровня действуют вместе. Внутри группы можно выбрать **Все условия**, **Хотя бы одно** или **Ни одно**. Для общего исключения есть **Исключить из всего списка**.
-3. В разделе **Вид и порядок** задайте сортировку, группировку или лимит. При большом списке предпросмотр сначала может показать число совпадений до раскладки. Кнопка **Посчитать итог** пересчитает число задач с учётом группировки и лимитов.
-4. Сверьте краткую сводку и примеры. В ней раздельно видны условия списка, общее исключение и фильтры из свойств заметки. На узкой панели есть переходы **Предпросмотр** и **К условиям**. Нажмите **Вставить список** или Ctrl+Enter (на Mac ⌘+Enter). Список обновляется вместе с задачами.
-
-Чтобы искать в конкретных заметках, нажмите **Выбрать заметки** и введите название или часть пути. Выберите один или несколько результатов. Стрелки переключают варианты, Enter добавляет заметку, Esc сворачивает поиск. Кнопка **Именно этот файл** добавляет открытую заметку. Список задач включает любую из выбранных заметок и учитывает остальные условия. После перемещения или переименования заметки выберите её по новому пути.
-
-Для правки нажмите **Настроить список задач** на панели списка или вызовите команду, когда курсор находится внутри блока Tasks. **Очистить фильтры** создаёт черновик без фильтров. Сразу после очистки можно вернуть предыдущие условия. Дополнительные строки сохраняются. Сложные и повторяющиеся правила можно проверить в разделе **Текст запроса**. Если в блоке, свойствах заметки или общих настройках есть пользовательские выражения, шаблоны либо неподдерживаемые инструкции, конструктор пропустит автоматический предпросмотр. Список в заметке обрабатывается обычным движком Tasks. Если исходный текст изменился, откройте конструктор заново.
-
-### Связь с Kanban
-
-Обычные задачи в заметках остаются в Tasks. Для показа конкретной задачи на доске выберите **Связать с доской** в поиске, планировании, меню задачи или редакторе. Укажите колонку и подтвердите выбор. Затем **На доску** открывает уже связанную карточку. Нужна совместимая сборка Kanban.
